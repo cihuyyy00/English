@@ -1,0 +1,2981 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FluentTrack 4× — Sistem Disiplin Belajar Bahasa Inggris</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // Konfigurasi Tailwind dengan dukungan Dark Mode berbasis class
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          boxShadow: {
+            'soft': '0 4px 20px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.04)',
+            'soft-lg': '0 10px 30px -5px rgba(15, 23, 42, 0.1), 0 4px 10px -2px rgba(15, 23, 42, 0.05)',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Tone.js untuk efek suara disiplin (tanpa URL audio eksternal) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js" defer></script>
+
+  <style>
+    /* Pengaturan tipografi angka agar timer & streak tidak goyang */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Transisi halus antar tab / panel */
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-panel {
+      animation: fadeSlideIn 0.25s ease-out forwards;
+    }
+
+    /* Animasi denyut untuk mikrofon aktif */
+    @keyframes pulseRing {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.55); }
+      70% { transform: scale(1); box-shadow: 0 0 0 14px rgba(225, 29, 72, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(225, 29, 72, 0); }
+    }
+    .mic-active {
+      animation: pulseRing 1.6s infinite;
+    }
+
+    /* Animasi progress ring */
+    .progress-ring-circle {
+      transition: stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+    }
+
+    /* Animasi gelombang suara sederhana saat TTS / Speaking aktif */
+    @keyframes waveBar {
+      0%, 100% { height: 25%; }
+      50% { height: 95%; }
+    }
+    .wave-bar {
+      animation: waveBar 0.8s ease-in-out infinite;
+    }
+    .wave-bar:nth-child(2) { animation-delay: 0.15s; }
+    .wave-bar:nth-child(3) { animation-delay: 0.3s; }
+    .wave-bar:nth-child(4) { animation-delay: 0.1s; }
+    .wave-bar:nth-child(5) { animation-delay: 0.25s; }
+
+    /* Highlight kata interaktif di modul Reading */
+    .vocab-chip {
+      border-bottom: 2px dashed #6366f1;
+      cursor: pointer;
+      padding: 0 2px;
+      border-radius: 4px;
+      transition: background-color 0.15s ease;
+    }
+    .vocab-chip:hover {
+      background-color: rgba(99, 102, 241, 0.15);
+    }
+
+    /* Confetti celebration particle */
+    @keyframes confettiFall {
+      0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(105vh) rotate(720deg); opacity: 0; }
+    }
+    .confetti-piece {
+      position: fixed;
+      top: 0;
+      width: 10px;
+      height: 14px;
+      border-radius: 2px;
+      z-index: 90;
+      pointer-events: none;
+      animation: confettiFall 2.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+    }
+
+    /* Sembunyikan scrollbar horizontal pada tab strip mobile jika ada */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Custom subtle scrollbar untuk textarea & daftar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.65); }
+
+    /* Kartu Flip Flashcard Kosakata */
+    .flashcard-inner {
+      transition: transform 0.5s;
+      transform-style: preserve-3d;
+    }
+    .flashcard-flipped {
+      transform: rotateY(180deg);
+    }
+    .flashcard-face {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .flashcard-back {
+      transform: rotateY(180deg);
+    }
+  </style>
+</head>
+
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen antialiased selection:bg-indigo-200 dark:selection:bg-indigo-900">
+
+  <!-- Container Toast Notification -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-xs w-full pointer-events-none px-2 sm:px-0"></div>
+
+  <!-- Container Confetti -->
+  <div id="confetti-layer" aria-hidden="true"></div>
+
+  <!-- Top Sticky Header -->
+  <header class="sticky top-0 z-40 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <!-- Logo & Brand -->
+      <button onclick="navigate('dashboard')" class="flex items-center gap-2.5 text-left group focus:outline-none">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 via-teal-500 to-rose-500 flex items-center justify-center shadow-sm text-white font-extrabold text-sm tracking-tight group-hover:scale-105 transition-transform">
+          4×
+        </div>
+        <div class="leading-tight">
+          <div class="font-bold text-slate-900 dark:text-white text-sm sm:text-base tracking-tight">FluentTrack</div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">Sistem Disiplin 4 Kemampuan</div>
+        </div>
+      </button>
+
+      <!-- Desktop Navigation Pills -->
+      <nav aria-label="Navigasi Utama" class="hidden lg:flex items-center gap-1 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-2xl">
+        <button data-nav="dashboard" onclick="navigate('dashboard')" class="nav-pill px-3.5 py-1.5 rounded-xl text-sm font-medium transition-all">Beranda</button>
+        <button data-nav="reading" onclick="navigate('reading')" class="nav-pill px-3.5 py-1.5 rounded-xl text-sm font-medium transition-all flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-indigo-500"></span>Reading
+        </button>
+        <button data-nav="listening" onclick="navigate('listening')" class="nav-pill px-3.5 py-1.5 rounded-xl text-sm font-medium transition-all flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-teal-500"></span>Listening
+        </button>
+        <button data-nav="writing" onclick="navigate('writing')" class="nav-pill px-3.5 py-1.5 rounded-xl text-sm font-medium transition-all flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-amber-500"></span>Writing
+        </button>
+        <button data-nav="speaking" onclick="navigate('speaking')" class="nav-pill px-3.5 py-1.5 rounded-xl text-sm font-medium transition-all flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-rose-500"></span>Speaking
+        </button>
+        <button data-nav="history" onclick="navigate('history')" class="nav-pill px-3.5 py-1.5 rounded-xl text-sm font-medium transition-all">Riwayat & Vocab</button>
+      </nav>
+
+      <!-- Right Actions: Streak, Mute, Theme, Settings -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <div id="header-streak-pill" title="Streak Disiplin Harian (4/4)" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-orange-50 dark:bg-orange-950/50 border border-orange-200/80 dark:border-orange-800/60 text-orange-600 dark:text-orange-400 text-xs sm:text-sm font-bold tabular-nums">
+          <span aria-hidden="true">🔥</span>
+          <span id="header-streak-count">0</span>
+          <span class="hidden sm:inline font-medium text-xs">hari</span>
+        </div>
+
+        <button id="btn-sound-toggle" onclick="toggleSound()" title="Aktifkan/Matikan Efek Suara" class="p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+          <!-- Icon diisi lewat JS -->
+        </button>
+
+        <button id="btn-theme-toggle" onclick="toggleTheme()" title="Ganti Mode Terang/Gelap" class="p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+          <!-- Icon diisi lewat JS -->
+        </button>
+
+        <button onclick="openSettingsModal()" title="Pengaturan Disiplin & Pengingat" class="p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-7 pb-28 lg:pb-12">
+
+    <!-- Banner Status Offline / Speech Info (ditampilkan jika perlu) -->
+    <div id="global-banner" class="hidden mb-4"></div>
+
+    <!-- ==================== VIEW: DASHBOARD ==================== -->
+    <section id="view-dashboard" class="view-section space-y-6 animate-panel">
+
+      <!-- Hero Card: Ringkasan Disiplin Hari Ini -->
+      <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-soft p-5 sm:p-7">
+        <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div class="space-y-3 flex-1 w-full">
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="today-date-badge" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"></span>
+              <span id="today-level-badge" class="text-xs font-semibold px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300"></span>
+              <span id="today-anchor-badge" class="text-xs font-medium px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300"></span>
+            </div>
+
+            <div>
+              <h1 id="dashboard-greeting" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                Semangat belajar hari ini!
+              </h1>
+              <p id="dashboard-subtitle" class="text-sm sm:text-base text-slate-600 dark:text-slate-400 mt-1">
+                Selesaikan keempat pilar agar rantai disiplinmu tetap menyala.
+              </p>
+            </div>
+
+            <!-- Tema Harian Bar -->
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+              <div class="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70 text-xs sm:text-sm">
+                <span class="text-slate-400 font-medium">Tema Hari Ini:</span>
+                <span id="today-topic-title" class="font-bold text-slate-800 dark:text-slate-100"></span>
+              </div>
+              <button onclick="cycleTopic(-1)" title="Tema Sebelumnya" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+              </button>
+              <button onclick="cycleTopic(1)" title="Tema Berikutnya" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+              </button>
+            </div>
+
+            <!-- Smart Next Action CTA -->
+            <div class="flex flex-wrap items-center gap-3 pt-2">
+              <button id="btn-smart-next" onclick="goToNextIncompleteSkill()" class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-semibold text-sm shadow-sm hover:opacity-90 active:scale-[0.98] transition-all">
+                <span id="smart-next-label">Mulai Latihan</span>
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" /></svg>
+              </button>
+              <button onclick="downloadICSReminder()" class="inline-flex items-center gap-2 px-4 py-3 rounded-2xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-medium text-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                <svg class="w-4 h-4 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                <span>Pasang Pengingat Kalender</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Progress Ring Visual -->
+          <div class="flex items-center gap-5 self-center md:self-auto shrink-0 bg-slate-50 dark:bg-slate-800/50 p-4 rounded-3xl border border-slate-100 dark:border-slate-800">
+            <div class="relative w-28 h-28 sm:w-32 sm:h-32 flex items-center justify-center">
+              <svg class="w-full h-full" viewBox="0 0 120 120">
+                <circle cx="60" cy="60" r="50" fill="none" stroke="currentColor" stroke-width="10" class="text-slate-200 dark:text-slate-700" />
+                <circle id="progress-ring-bar" cx="60" cy="60" r="50" fill="none" stroke="url(#ringGrad)" stroke-width="10" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16" class="progress-ring-circle" />
+                <defs>
+                  <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#4f46e5" />
+                    <stop offset="35%" stop-color="#0d9488" />
+                    <stop offset="70%" stop-color="#f59e0b" />
+                    <stop offset="100%" stop-color="#e11d48" />
+                  </linearGradient>
+                </defs>
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                <span id="ring-count-text" class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tabular-nums">0/4</span>
+                <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">Kemampuan</span>
+              </div>
+            </div>
+            <div class="space-y-2 text-xs sm:text-sm min-w-[110px]">
+              <div>
+                <div class="text-slate-400 text-[11px] uppercase tracking-wider font-semibold">Total Durasi</div>
+                <div id="today-total-time" class="font-bold text-slate-900 dark:text-white tabular-nums">0 mnt</div>
+              </div>
+              <div>
+                <div class="text-slate-400 text-[11px] uppercase tracking-wider font-semibold">Target Harian</div>
+                <div id="today-target-time" class="font-bold text-slate-900 dark:text-white tabular-nums">40 mnt</div>
+              </div>
+              <div>
+                <div class="text-slate-400 text-[11px] uppercase tracking-wider font-semibold">Token Freeze</div>
+                <div id="freeze-token-count" class="font-bold text-sky-600 dark:text-sky-400 tabular-nums">❄️ 1 tersisa</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 Skill Daily Cards Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="dashboard-skill-cards">
+        <!-- Dirender dinamis lewat JS -->
+      </div>
+
+      <!-- Statistik Ringkas + Kontrak Disiplin + Heatmap 30 Hari -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <!-- Heatmap 30 Hari -->
+        <div class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-soft p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Konsistensi 30 Hari Terakhir</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Semakin pekat warnanya, semakin lengkap 4 kemampuanmu hari itu.</p>
+            </div>
+            <div class="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+              <span>0</span>
+              <span class="w-3 h-3 rounded bg-slate-200 dark:bg-slate-800 inline-block"></span>
+              <span class="w-3 h-3 rounded bg-emerald-200 dark:bg-emerald-900/70 inline-block"></span>
+              <span class="w-3 h-3 rounded bg-emerald-300 dark:bg-emerald-700 inline-block"></span>
+              <span class="w-3 h-3 rounded bg-emerald-500 inline-block"></span>
+              <span class="w-3 h-3 rounded bg-emerald-600 inline-block"></span>
+              <span>4</span>
+            </div>
+          </div>
+
+          <div id="heatmap-grid" class="grid grid-cols-10 sm:grid-cols-10 gap-2">
+            <!-- Dirender dinamis -->
+          </div>
+
+          <!-- Detail tooltip saat tanggal diklik -->
+          <div id="heatmap-detail" class="mt-4 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 text-xs sm:text-sm text-slate-600 dark:text-slate-300 flex flex-wrap items-center justify-between gap-2">
+            <span>Klik salah satu kotak tanggal untuk melihat rincian latihanmu.</span>
+          </div>
+
+          <!-- Banner Streak Freeze jika kemarin terlewat -->
+          <div id="yesterday-freeze-banner" class="hidden mt-3 p-3.5 rounded-2xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 flex flex-wrap items-center justify-between gap-3">
+            <div class="text-xs sm:text-sm text-sky-900 dark:text-sky-200">
+              <strong>❄️ Kemarin belum lengkap 4/4!</strong> Gunakan 1 Token Freeze agar streak disiplinmu tidak putus?
+            </div>
+            <button onclick="applyFreezeToYesterday()" class="px-3.5 py-1.5 rounded-xl bg-sky-600 text-white text-xs font-semibold hover:bg-sky-700 transition-colors">
+              Gunakan Freeze
+            </button>
+          </div>
+        </div>
+
+        <!-- Ringkasan Statistik Disiplin & Commitment -->
+        <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-soft p-5 sm:p-6 flex flex-col justify-between gap-4">
+          <div class="space-y-4">
+            <h2 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Statistik Disiplin</h2>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div class="p-3.5 rounded-2xl bg-orange-50/70 dark:bg-orange-950/30 border border-orange-100 dark:border-orange-900/50">
+                <div class="text-xs text-orange-700 dark:text-orange-300 font-medium">Streak Aktif</div>
+                <div id="stat-current-streak" class="text-2xl font-extrabold text-orange-600 dark:text-orange-400 tabular-nums mt-0.5">0</div>
+                <div class="text-[11px] text-orange-600/80 dark:text-orange-400/80">hari penuh</div>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/50">
+                <div class="text-xs text-indigo-700 dark:text-indigo-300 font-medium">Rekor Terbaik</div>
+                <div id="stat-best-streak" class="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums mt-0.5">0</div>
+                <div class="text-[11px] text-indigo-600/80 dark:text-indigo-400/80">hari beruntun</div>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/50">
+                <div class="text-xs text-emerald-700 dark:text-emerald-300 font-medium">Total Hari 4/4</div>
+                <div id="stat-total-perfect" class="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums mt-0.5">0</div>
+                <div class="text-[11px] text-emerald-600/80 dark:text-emerald-400/80">sesi tuntas</div>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-100 dark:border-amber-900/50">
+                <div class="text-xs text-amber-700 dark:text-amber-300 font-medium">Level & XP</div>
+                <div id="stat-level-xp" class="text-2xl font-extrabold text-amber-600 dark:text-amber-400 tabular-nums mt-0.5">Lv.1</div>
+                <div id="stat-xp-sub" class="text-[11px] text-amber-600/80 dark:text-amber-400/80 tabular-nums">0 XP</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Aturan Disiplin / Janji Pribadi -->
+          <div id="commitment-box" class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-dashed border-slate-300 dark:border-slate-700 text-xs space-y-2">
+            <!-- Dirender dinamis -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Panduan Sistem Disiplin 4 Kemampuan (Ringkas & Praktis) -->
+      <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-soft p-5 sm:p-6">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h2 class="text-base font-bold text-slate-900 dark:text-white">Prinsip Anti-Bolong: Aturan "Minimum Viable Practice"</h2>
+          <span class="text-xs font-medium text-emerald-600 dark:text-emerald-400">Psikologi Kebiasaan</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+          <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60">
+            <strong class="text-slate-900 dark:text-white block mb-1">1. Kebiasaan Jangkar (Habit Anchor)</strong>
+            Tempelkan latihan tepat setelah aktivitas rutinmu (<span id="anchor-inline-text" class="font-semibold text-indigo-600 dark:text-indigo-400">Setelah minum kopi pagi</span>). Jangan menunggu "sempat".
+          </div>
+          <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60">
+            <strong class="text-slate-900 dark:text-white block mb-1">2. Aturan 2 Menit Saat Sibuk</strong>
+            Lagi super sibuk? Ganti intensitas ke mode <strong>Santai (20 mnt)</strong> di Pengaturan, atau cukup catat 5 mnt per skill. Yang penting jangan sampai angka <strong>0</strong>.
+          </div>
+          <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60">
+            <strong class="text-slate-900 dark:text-white block mb-1">3. Input + Output Seimbang</strong>
+            Reading & Listening mengisi kosakata. Writing & Speaking melatih otak memproduksi bahasa secara aktif. Keempatnya saling mengunci.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW: READING ==================== -->
+    <section id="view-reading" class="view-section hidden space-y-5 animate-panel">
+      <div class="skill-workspace" data-skill="reading"></div>
+    </section>
+
+    <!-- ==================== VIEW: LISTENING ==================== -->
+    <section id="view-listening" class="view-section hidden space-y-5 animate-panel">
+      <div class="skill-workspace" data-skill="listening"></div>
+    </section>
+
+    <!-- ==================== VIEW: WRITING ==================== -->
+    <section id="view-writing" class="view-section hidden space-y-5 animate-panel">
+      <div class="skill-workspace" data-skill="writing"></div>
+    </section>
+
+    <!-- ==================== VIEW: SPEAKING ==================== -->
+    <section id="view-speaking" class="view-section hidden space-y-5 animate-panel">
+      <div class="skill-workspace" data-skill="speaking"></div>
+    </section>
+
+    <!-- ==================== VIEW: HISTORY & VOCAB ==================== -->
+    <section id="view-history" class="view-section hidden space-y-6 animate-panel">
+      <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-soft p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div>
+            <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">Riwayat, Jurnal & Bank Kosakata</h1>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Tinjau tulisanmu, progres harian, dan ulangi kosakata lewat Flashcard.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="exportDataJSON()" class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+              Backup JSON
+            </button>
+            <label class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer">
+              Import JSON
+              <input type="file" accept=".json" class="hidden" onchange="importDataJSON(event)" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Sub-tabs inside History -->
+        <div class="flex gap-2 border-b border-slate-200 dark:border-slate-800 pb-3 mb-5 overflow-x-auto no-scrollbar">
+          <button onclick="setHistorySubTab('vocab')" id="htab-vocab" class="htab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors">Bank Kosakata (<span id="vocab-count-badge">0</span>)</button>
+          <button onclick="setHistorySubTab('journal')" id="htab-journal" class="htab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors">Jurnal Writing</button>
+          <button onclick="setHistorySubTab('log')" id="htab-log" class="htab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors">Log Harian</button>
+        </div>
+
+        <!-- Subtab Content -->
+        <div id="history-content"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav aria-label="Navigasi Mobile" class="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5">
+    <div class="grid grid-cols-6 gap-1 max-w-md mx-auto">
+      <button data-nav="dashboard" onclick="navigate('dashboard')" class="mob-nav flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-semibold transition-colors">
+        <svg class="w-5 h-5 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg>
+        Beranda
+      </button>
+      <button data-nav="reading" onclick="navigate('reading')" class="mob-nav flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-semibold transition-colors relative">
+        <span class="mob-dot-reading hidden w-2 h-2 rounded-full bg-indigo-500 absolute top-1 right-3"></span>
+        <svg class="w-5 h-5 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
+        Read
+      </button>
+      <button data-nav="listening" onclick="navigate('listening')" class="mob-nav flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-semibold transition-colors relative">
+        <span class="mob-dot-listening hidden w-2 h-2 rounded-full bg-teal-500 absolute top-1 right-3"></span>
+        <svg class="w-5 h-5 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" /></svg>
+        Listen
+      </button>
+      <button data-nav="writing" onclick="navigate('writing')" class="mob-nav flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-semibold transition-colors relative">
+        <span class="mob-dot-writing hidden w-2 h-2 rounded-full bg-amber-500 absolute top-1 right-3"></span>
+        <svg class="w-5 h-5 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+        Write
+      </button>
+      <button data-nav="speaking" onclick="navigate('speaking')" class="mob-nav flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-semibold transition-colors relative">
+        <span class="mob-dot-speaking hidden w-2 h-2 rounded-full bg-rose-500 absolute top-1 right-3"></span>
+        <svg class="w-5 h-5 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" /></svg>
+        Speak
+      </button>
+      <button data-nav="history" onclick="navigate('history')" class="mob-nav flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-semibold transition-colors">
+        <svg class="w-5 h-5 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+        Log
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== MODAL: PENGATURAN DISIPLIN ==================== -->
+  <div id="modal-settings" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-soft-lg max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 space-y-5 animate-panel">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">Pengaturan Sistem Disiplin</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Sesuaikan target agar realistis untuk rutinitas harianmu.</p>
+        </div>
+        <button onclick="closeModal('modal-settings')" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Nama Panggilan</label>
+          <input id="set-name" type="text" placeholder="Contoh: Raka" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Level Target (CEFR)</label>
+            <select id="set-level" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="A2">A2 — Dasar Aktif</option>
+              <option value="B1">B1 — Menengah</option>
+              <option value="B2">B2 — Mahir Lancar</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Jam Rutin Harian</label>
+            <input id="set-anchor-time" type="time" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Kebiasaan Jangkar (Habit Trigger)</label>
+          <input id="set-anchor-habit" type="text" placeholder="Contoh: Setelah shalat subuh & minum air" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Intensitas Durasi Harian (4 Kemampuan)</label>
+          <div class="grid grid-cols-3 gap-2">
+            <label class="cursor-pointer">
+              <input type="radio" name="set-intensity" value="light" class="peer hidden" />
+              <div class="p-3 rounded-2xl border border-slate-200 dark:border-slate-700 peer-checked:border-indigo-500 peer-checked:bg-indigo-50 dark:peer-checked:bg-indigo-950/50 text-center transition-all">
+                <div class="font-bold text-xs sm:text-sm">Santai</div>
+                <div class="text-[11px] text-slate-500">4 × 5 mnt</div>
+              </div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="set-intensity" value="normal" class="peer hidden" />
+              <div class="p-3 rounded-2xl border border-slate-200 dark:border-slate-700 peer-checked:border-indigo-500 peer-checked:bg-indigo-50 dark:peer-checked:bg-indigo-950/50 text-center transition-all">
+                <div class="font-bold text-xs sm:text-sm">Rutin</div>
+                <div class="text-[11px] text-slate-500">4 × 10 mnt</div>
+              </div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="set-intensity" value="intense" class="peer hidden" />
+              <div class="p-3 rounded-2xl border border-slate-200 dark:border-slate-700 peer-checked:border-indigo-500 peer-checked:bg-indigo-50 dark:peer-checked:bg-indigo-950/50 text-center transition-all">
+                <div class="font-bold text-xs sm:text-sm">Intensif</div>
+                <div class="text-[11px] text-slate-500">4 × 15 mnt</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70">
+          <div>
+            <div class="text-xs sm:text-sm font-semibold">Notifikasi Kalender HP/Laptop</div>
+            <div class="text-[11px] text-slate-500">Unduh file .ics berulang tiap hari sesuai jam rutin.</div>
+          </div>
+          <button onclick="downloadICSReminder()" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 transition-colors">
+            Unduh .ics
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+        <button onclick="openResetConfirmModal()" class="text-xs font-semibold text-rose-600 hover:underline px-2 py-1">
+          Reset Semua Data
+        </button>
+        <div class="flex items-center gap-2">
+          <button onclick="closeModal('modal-settings')" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800">Batal</button>
+          <button onclick="saveSettings()" class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition-colors">Simpan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: POPOVER VOCAB ==================== -->
+  <div id="modal-vocab" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-soft-lg max-w-sm w-full p-5 space-y-4 animate-panel">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <span id="mv-pos" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400"></span>
+          <h3 id="mv-word" class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1"></h3>
+        </div>
+        <button onclick="closeModal('modal-vocab')" class="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+      <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 space-y-1.5">
+        <div class="text-xs font-semibold text-slate-400">Arti dalam Bahasa Indonesia</div>
+        <div id="mv-meaning" class="text-base font-bold text-slate-900 dark:text-white"></div>
+      </div>
+      <div class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 italic" id="mv-example"></div>
+      <div class="flex items-center gap-2 pt-1">
+        <button id="mv-listen-btn" class="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 font-semibold text-sm hover:opacity-90">
+          🔊 Dengarkan
+        </button>
+        <button id="mv-save-btn" class="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 text-white font-semibold text-sm hover:bg-indigo-700">
+          + Simpan Vocab
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: KONFIRMASI RESET ==================== -->
+  <div id="modal-confirm-reset" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-soft-lg max-w-sm w-full p-6 space-y-4 animate-panel">
+      <div class="w-12 h-12 rounded-2xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 flex items-center justify-center text-2xl">⚠️</div>
+      <div>
+        <h3 class="text-lg font-bold text-slate-900 dark:text-white">Hapus Semua Progres?</h3>
+        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">Semua riwayat streak, jurnal writing, dan bank kosakata di browser ini akan dihapus permanen. Sebaiknya Backup JSON terlebih dahulu.</p>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button onclick="closeModal('modal-confirm-reset')" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium">Batal</button>
+        <button onclick="confirmResetAll()" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-sm font-semibold hover:bg-rose-700">Ya, Reset Semua</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: FLASHCARD REVIEW ==================== -->
+  <div id="modal-flashcard" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-soft-lg max-w-md w-full p-6 space-y-4 animate-panel">
+      <div class="flex items-center justify-between">
+        <div class="text-sm font-bold text-slate-900 dark:text-white">Review Flashcard <span id="fc-index" class="text-indigo-500 tabular-nums"></span></div>
+        <button onclick="closeModal('modal-flashcard')" class="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+      <div class="relative h-52 cursor-pointer" style="perspective: 1000px;" onclick="flipFlashcard()">
+        <div id="fc-inner" class="flashcard-inner w-full h-full relative">
+          <div class="flashcard-face absolute inset-0 rounded-3xl bg-gradient-to-br from-indigo-500 to-teal-500 text-white p-6 flex flex-col items-center justify-center text-center shadow-soft">
+            <span class="text-[11px] uppercase tracking-widest opacity-80 mb-2">Tap untuk lihat arti</span>
+            <div id="fc-front-word" class="text-3xl font-extrabold"></div>
+          </div>
+          <div class="flashcard-face flashcard-back absolute inset-0 rounded-3xl bg-slate-900 dark:bg-slate-800 text-white p-6 flex flex-col items-center justify-center text-center shadow-soft">
+            <div id="fc-back-meaning" class="text-2xl font-bold text-emerald-400 mb-2"></div>
+            <div id="fc-back-example" class="text-xs sm:text-sm text-slate-300 italic"></div>
+          </div>
+        </div>
+      </div>
+      <div class="flex items-center justify-between gap-2">
+        <button onclick="speakCurrentFlashcard()" class="px-4 py-2.5 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 text-xs font-semibold">🔊 Ucapkan</button>
+        <div class="flex gap-2">
+          <button onclick="stepFlashcard(-1)" class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold">← Sebelumnya</button>
+          <button onclick="stepFlashcard(1)" class="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold">Berikutnya →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CELEBRATION 4/4 ==================== -->
+  <div id="modal-celebration" class="fixed inset-0 z-[80] hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+    <div class="bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 rounded-3xl shadow-soft-lg max-w-sm w-full p-7 text-center space-y-4 animate-panel">
+      <div class="text-5xl">🎉</div>
+      <h2 class="text-2xl font-extrabold text-slate-900 dark:text-white">Luar Biasa! 4/4 Selesai!</h2>
+      <p class="text-sm text-slate-600 dark:text-slate-300">
+        Hari ini kamu resmi melatih <strong>Reading, Listening, Writing, dan Speaking</strong>. Disiplin seperti inilah yang bikin bahasa Inggris naik level!
+      </p>
+      <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-orange-50 dark:bg-orange-950/50 text-orange-600 dark:text-orange-400 font-bold text-sm">
+        🔥 Streak sekarang: <span id="cel-streak-num">1</span> hari
+      </div>
+      <div class="pt-2">
+        <button onclick="closeModal('modal-celebration')" class="w-full py-3 rounded-2xl bg-emerald-600 text-white font-bold text-sm hover:bg-emerald-700 transition-colors">
+          Mantap, Lanjut Besok!
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* ============================================================================
+       FLUENTTRACK 4× — ARSITEKTUR & KONFIGURASI UTAMA
+       Menggunakan localStorage untuk persistensi, Web Speech API untuk audio & mic,
+       dan Tone.js untuk efek suara perayaan / timer.
+       ============================================================================ */
+
+    const STORAGE_KEY = 'fluenttrack_4x_v1';
+
+    // Metadata 4 pilar kemampuan
+    const SKILLS = {
+      reading: {
+        id: 'reading',
+        name: 'Reading',
+        labelId: 'Membaca',
+        color: 'indigo',
+        hex: '#4f46e5',
+        desc: 'Pahami teks, simpan kosakata baru, & jawab kuis singkat.',
+        externalTips: 'Baca 1 artikel berita pendek (BBC News, Medium), komik, atau 2 halaman buku berbahasa Inggris.',
+        badgeClass: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300',
+        btnClass: 'bg-indigo-600 hover:bg-indigo-700 text-white',
+        borderClass: 'border-indigo-200 dark:border-indigo-800/70',
+        ringClass: 'text-indigo-500',
+        icon: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>`
+      },
+      listening: {
+        id: 'listening',
+        name: 'Listening',
+        labelId: 'Mendengarkan',
+        color: 'teal',
+        hex: '#0d9488',
+        desc: 'Dengarkan audio tanpa teks, isi kata yang hilang, lalu cek transkrip.',
+        externalTips: 'Dengarkan 1 episode pendek podcast (6 Minute English), video YouTube edukasi, atau TED Talk dengan subtitle EN.',
+        badgeClass: 'bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300',
+        btnClass: 'bg-teal-600 hover:bg-teal-700 text-white',
+        borderClass: 'border-teal-200 dark:border-teal-800/70',
+        ringClass: 'text-teal-500',
+        icon: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" /></svg>`
+      },
+      writing: {
+        id: 'writing',
+        name: 'Writing',
+        labelId: 'Menulis',
+        color: 'amber',
+        hex: '#d97706',
+        desc: 'Tulis paragraf pendek berdasarkan prompt & cek konsistensi kalimat.',
+        externalTips: 'Tulis jurnal harian 5 kalimat, komentar bermutu di forum bahasa Inggris, atau rangkuman video yang baru ditonton.',
+        badgeClass: 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300',
+        btnClass: 'bg-amber-600 hover:bg-amber-700 text-white',
+        borderClass: 'border-amber-200 dark:border-amber-800/70',
+        ringClass: 'text-amber-500',
+        icon: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>`
+      },
+      speaking: {
+        id: 'speaking',
+        name: 'Speaking',
+        labelId: 'Berbicara',
+        color: 'rose',
+        hex: '#e11d48',
+        desc: 'Latihan shadowing pengucapan & bicara bebas dengan mikrofon/timer.',
+        externalTips: 'Ceritakan aktivitasmu selama 2 menit di depan cermin, shadowing dialog film, atau mengobrol dengan partner bahasa.',
+        badgeClass: 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300',
+        btnClass: 'bg-rose-600 hover:bg-rose-700 text-white',
+        borderClass: 'border-rose-200 dark:border-rose-800/70',
+        ringClass: 'text-rose-500',
+        icon: `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" /></svg>`
+      }
+    };
+
+    const SKILL_ORDER = ['reading', 'listening', 'writing', 'speaking'];
+
+    // Target per intensitas
+    const INTENSITY_CONFIG = {
+      light: { label: 'Santai', perSkillMin: 5, minWords: 40, speakSec: 60 },
+      normal: { label: 'Rutin', perSkillMin: 10, minWords: 70, speakSec: 90 },
+      intense: { label: 'Intensif', perSkillMin: 15, minWords: 110, speakSec: 120 }
+    };
+
+    /* ============================================================================
+       DATABASE 10 MODUL HARIAN LENGKAP (Tanpa Placeholder)
+       Setiap modul memiliki tema terpadu untuk Reading, Listening, Writing, Speaking
+       ============================================================================ */
+    const DAILY_MODULES = [
+      {
+        topic: 'Morning Routines & Focus',
+        topicId: 'Rutinitas Pagi & Fokus',
+        reading: {
+          title: 'The Quiet Power of the First Hour',
+          text: 'Many people check their phones the moment they wake up. However, starting the day with notifications often puts the brain into reactive mode. Research suggests that dedicating the first thirty minutes to calm, intentional actions can improve mood and concentration throughout the day. Simple habits like drinking a glass of water, stretching lightly, and writing down three priorities create a steady rhythm. Instead of rushing into emails or social media, protecting your morning gives you mental clarity and helps you make smarter decisions before the noise of daily life begins.',
+          vocab: [
+            { word: 'reactive', pos: 'adjective', meaning: 'reaktif / mudah terbawa keadaan', example: 'Checking messages immediately keeps you in a reactive state.' },
+            { word: 'dedicating', pos: 'verb', meaning: 'mendedikasikan / meluangkan khusus', example: 'She is dedicating twenty minutes daily to English.' },
+            { word: 'intentional', pos: 'adjective', meaning: 'disengaja / penuh kesadaran', example: 'Make intentional choices about how you spend your morning.' },
+            { word: 'clarity', pos: 'noun', meaning: 'kejernihan (pikiran)', example: 'A quiet walk gives me mental clarity.' }
+          ],
+          quiz: [
+            { q: 'According to the text, what happens when people check phones immediately?', options: ['They sleep better', 'Their brain enters reactive mode', 'They finish emails faster'], ans: 1 },
+            { q: 'Which habit is recommended in the passage?', options: ['Scrolling social media', 'Writing down three priorities', 'Drinking three cups of coffee'], ans: 1 }
+          ]
+        },
+        listening: {
+          title: 'A Quick Chat About Morning Coffee',
+          script: 'Hey, I used to skip breakfast every weekday because I woke up late. Last month, I decided to move my alarm just fifteen minutes earlier. Now, I always boil water, brew a fresh cup of coffee, and sit by the window without touching my laptop. Surprisingly, that short pause makes my whole morning feel less stressful and far more productive.',
+          blanks: [
+            { sentence: 'I decided to move my alarm just ______ minutes earlier.', answer: 'fifteen' },
+            { sentence: 'That short pause makes my morning feel less ______.', answer: 'stressful' }
+          ],
+          quiz: [
+            { q: 'Why did the speaker skip breakfast before?', options: ['He disliked coffee', 'He woke up late', 'He worked from home'], ans: 1 },
+            { q: 'What does he avoid doing by the window?', options: ['Drinking water', 'Touching his laptop', 'Opening the curtains'], ans: 1 }
+          ]
+        },
+        writing: {
+          prompt: 'Describe your ideal morning routine on a weekday. What is one small habit you want to keep or change tomorrow?',
+          starters: ['Usually, I start my morning by...', 'One habit I want to improve is...', 'As a result, I feel more...'],
+          connectors: ['First of all', 'However', 'Instead of', 'For example', 'Finally']
+        },
+        speaking: {
+          shadowing: [
+            'I try to protect the first thirty minutes of my morning.',
+            'Drinking water before coffee helps me wake up naturally.',
+            'Small daily habits create big changes over time.'
+          ],
+          prompt: 'Speak for 1–2 minutes about what you did this morning from waking up until now.',
+          bullets: ['What time did you wake up?', 'What was the very first thing you did?', 'How did you feel this morning?']
+        }
+      },
+      {
+        topic: 'Technology & Digital Balance',
+        topicId: 'Teknologi & Keseimbangan Digital',
+        reading: {
+          title: 'Setting Boundaries With Your Screen',
+          text: 'Smartphones have transformed how we work, learn, and communicate. Yet constant connectivity can quietly drain our attention span. Psychologists call this feeling digital fatigue. To regain control, experts advise turning off non-essential notifications and keeping devices outside the bedroom at night. Another effective strategy is scheduling designated offline hours during meals or family conversations. Technology works best as a helpful tool rather than a distraction. When we intentionally disconnect for a while, we often feel more present, creative, and genuinely connected to the real world around us.',
+          vocab: [
+            { word: 'boundaries', pos: 'noun', meaning: 'batasan sehat', example: 'Healthy boundaries prevent burnout.' },
+            { word: 'drain', pos: 'verb', meaning: 'menguras (energi/perhatian)', example: 'Endless scrolling can drain your focus.' },
+            { word: 'designated', pos: 'adjective', meaning: 'yang ditetapkan khusus', example: 'We have a designated phone-free dinner hour.' },
+            { word: 'present', pos: 'adjective', meaning: 'hadir sepenuhnya di saat ini', example: 'Put the phone away and be present with friends.' }
+          ],
+          quiz: [
+            { q: 'What is "digital fatigue"?', options: ['Battery dying fast', 'Attention drained by constant connectivity', 'Typing too quickly'], ans: 1 },
+            { q: 'Where do experts suggest keeping devices at night?', options: ['Under the pillow', 'On the desk next to your hand', 'Outside the bedroom'], ans: 2 }
+          ]
+        },
+        listening: {
+          title: 'Turning Off App Notifications',
+          script: 'Two weeks ago, my phone buzzed over a hundred times in one single afternoon. I realized I could not read a single page without getting distracted. So I turned off every notification except calls and messages from family. At first, I worried about missing important news. But honestly, I feel much calmer now and my work gets done twice as fast.',
+          blanks: [
+            { sentence: 'I turned off every notification except calls and ______ from family.', answer: 'messages' },
+            { sentence: 'I feel much ______ now and my work gets done faster.', answer: 'calmer' }
+          ],
+          quiz: [
+            { q: 'What was the speaker worried about at first?', options: ['Losing friends', 'Missing important news', 'Running out of data'], ans: 1 },
+            { q: 'What happened to his work speed?', options: ['It became slower', 'It stayed the same', 'It became twice as fast'], ans: 2 }
+          ]
+        },
+        writing: {
+          prompt: 'How do you manage your smartphone or social media usage? Share one practical rule that works for you.',
+          starters: ['In my daily life, I use my phone mostly for...', 'Sometimes notifications make me feel...', 'To stay focused, I always...'],
+          connectors: ['Although', 'Therefore', 'On the other hand', 'In addition', 'Overall']
+        },
+        speaking: {
+          shadowing: [
+            'Technology should serve us, not control our schedule.',
+            'I turn off my notifications whenever I need deep focus.',
+            'Taking a short break from screens refreshes my mind.'
+          ],
+          prompt: 'Give your opinion: Do smartphones bring people closer together or push them apart?',
+          bullets: ['Give one positive example', 'Give one negative example', 'State your personal balance rule']
+        }
+      },
+      {
+        topic: 'Food, Cooking & Café Culture',
+        topicId: 'Makanan, Masakan & Budaya Kafe',
+        reading: {
+          title: 'Why Cooking at Home Feels So Rewarding',
+          text: 'Ordering food through an app is undeniably convenient, especially after a tiring day. Still, preparing a simple meal at home offers unique benefits that delivery cannot replace. First, you know every ingredient inside your dish, making it easier to choose fresher and healthier options. Second, cooking engages your senses—the aroma of garlic, the warmth of the pan, and the rhythm of chopping vegetables—which can relieve stress. Even if you only master five reliable recipes, cooking builds confidence and helps you save a significant amount of money each month.',
+          vocab: [
+            { word: 'undeniably', pos: 'adverb', meaning: 'tak dapat disangkal', example: 'Fresh coffee is undeniably comforting.' },
+            { word: 'ingredient', pos: 'noun', meaning: 'bahan makanan', example: 'Check each ingredient before you start cooking.' },
+            { word: 'relieve', pos: 'verb', meaning: 'meredakan / mengurangi', example: 'Slow cooking helps relieve stress.' },
+            { word: 'reliable', pos: 'adjective', meaning: 'dapat diandalkan / terbukti enak', example: 'Keep three reliable recipes in your notebook.' }
+          ],
+          quiz: [
+            { q: 'What is one health benefit of cooking at home mentioned in the text?', options: ['Zero calories', 'You know every ingredient in your dish', 'Food cooks in 10 seconds'], ans: 1 },
+            { q: 'How can chopping vegetables affect your mood?', options: ['It relieves stress', 'It causes hunger immediately', 'It makes you sleepy'], ans: 0 }
+          ]
+        },
+        listening: {
+          title: 'Ordering at a Local Café',
+          script: 'Good morning! Could I get a medium iced latte with oat milk and less sugar, please? Also, do you have any warm pastries left? Great, I will take one banana bread slice to go. Oh, and could you put the napkin inside the bag? Thank you so much, have a wonderful day!',
+          blanks: [
+            { sentence: 'Could I get a medium iced latte with oat milk and less ______?', answer: 'sugar' },
+            { sentence: 'I will take one banana bread slice to ______.', answer: 'go' }
+          ],
+          quiz: [
+            { q: 'What kind of milk did the customer ask for?', options: ['Soy milk', 'Whole milk', 'Oat milk'], ans: 2 },
+            { q: 'Is the customer eating inside the café?', options: ['Yes, near the window', 'No, taking it to go', 'Not mentioned'], ans: 1 }
+          ]
+        },
+        writing: {
+          prompt: 'Write about your favorite comfort food. Explain what it tastes like and why you love it.',
+          starters: ['Whenever I feel tired, my favorite meal is...', 'What makes it special is...', 'I remember eating this dish when...'],
+          connectors: ['Especially', 'Because of', 'Moreover', 'Even though', 'Simply put']
+        },
+        speaking: {
+          shadowing: [
+            'Could I have a glass of iced tea with less ice, please?',
+            'This dish tastes delicious because the spices are fresh.',
+            'I usually prefer home-cooked meals on weekends.'
+          ],
+          prompt: 'Explain step by step how to make your favorite simple drink or snack.',
+          bullets: ['Mention 3 main ingredients', 'Use sequence words: first, next, finally', 'Say when you usually enjoy it']
+        }
+      },
+      {
+        topic: 'Travel & Navigating New Places',
+        topicId: 'Perjalanan & Menjelajahi Tempat Baru',
+        reading: {
+          title: 'What Slow Travel Teaches You',
+          text: 'Many travelers try to visit ten famous landmarks in three days, spending most of their trip in traffic or rushing for quick photos. Slow travel invites a different perspective. Instead of ticking boxes on a checklist, you stay longer in one neighborhood, eat where locals dine, and walk without a strict timetable. Along the way, you begin to notice small cultural details—the tone of greetings, the smell of morning markets, and the pace of daily life. Oddly enough, seeing fewer places often creates deeper, longer-lasting memories.',
+          vocab: [
+            { word: 'landmarks', pos: 'noun', meaning: 'ikon / tempat terkenal', example: 'Tourists love photographing historic landmarks.' },
+            { word: 'perspective', pos: 'noun', meaning: 'sudut pandang', example: 'Living abroad shifts your perspective.' },
+            { word: 'timetable', pos: 'noun', meaning: 'jadwal ketat', example: 'We traveled without a strict timetable.' },
+            { word: 'pace', pos: 'noun', meaning: 'ritme / kecepatan', example: 'The pace of life in small towns is peaceful.' }
+          ],
+          quiz: [
+            { q: 'What do many travelers spend too much time doing?', options: ['Talking to locals', 'Rushing in traffic for photos', 'Writing travel diaries'], ans: 1 },
+            { q: 'What is the main result of slow travel?', options: ['Cheaper flight tickets', 'Deeper and longer-lasting memories', 'Visiting more cities'], ans: 1 }
+          ]
+        },
+        listening: {
+          title: 'Asking for Directions to the Train Station',
+          script: 'Excuse me, could you tell me the quickest way to Central Station? Sure! Walk straight down this street for about five minutes until you see a bookstore on the corner. Turn left there, cross the bridge, and the station entrance will be right in front of you. You cannot miss the big green clock above the door.',
+          blanks: [
+            { sentence: 'Walk straight until you see a ______ on the corner.', answer: 'bookstore' },
+            { sentence: 'You cannot miss the big green ______ above the door.', answer: 'clock' }
+          ],
+          quiz: [
+            { q: 'Where should the traveler turn left?', options: ['At the traffic light', 'At the bookstore corner', 'Before the café'], ans: 1 },
+            { q: 'What landmark marks the entrance?', options: ['A blue fountain', 'A big green clock', 'A tall statue'], ans: 1 }
+          ]
+        },
+        writing: {
+          prompt: 'Describe a memorable place you have visited (or a dream destination you want to visit) and why it appeals to you.',
+          starters: ['One place I would love to visit again is...', 'The atmosphere there feels...', 'During the trip, I really enjoyed...'],
+          connectors: ['Meanwhile', 'As soon as', 'Not only... but also', 'Consequently', 'In short']
+        },
+        speaking: {
+          shadowing: [
+            'Excuse me, how long does it take to get there on foot?',
+            'I prefer exploring local neighborhoods over crowded malls.',
+            'Getting slightly lost sometimes leads to the best cafés.'
+          ],
+          prompt: 'Imagine you are a tour guide welcoming a foreign friend to your hometown for one day.',
+          bullets: ['Where would you take them for breakfast?', 'Mention one interesting place to visit', 'What local food must they try?']
+        }
+      },
+      {
+        topic: 'Career Growth & Workplace English',
+        topicId: 'Karier & Bahasa Inggris Kerja',
+        reading: {
+          title: 'Clear Communication Beats Big Words',
+          text: 'Many professionals believe that sounding smart means using complicated vocabulary in emails and meetings. In reality, clear and concise communication earns far more respect. Busy colleagues appreciate messages that state the main point right away, outline any necessary action, and mention a realistic deadline. Asking clarifying questions also prevents costly misunderstandings later. Strong communicators focus on making information easy for others to act upon. Whether you are presenting a project or sending a quick update, simplicity shows confidence and genuine consideration for your team’s time.',
+          vocab: [
+            { word: 'concise', pos: 'adjective', meaning: 'ringkas dan padat', example: 'Keep your summary concise and clear.' },
+            { word: 'outline', pos: 'verb', meaning: 'menguraikan garis besar', example: 'Please outline the next three steps.' },
+            { word: 'clarifying', pos: 'adjective', meaning: 'untuk memperjelas', example: 'Never hesitate to ask clarifying questions.' },
+            { word: 'consideration', pos: 'noun', meaning: 'rasa menghargai / perhatian', example: 'Short emails show consideration for busy teammates.' }
+          ],
+          quiz: [
+            { q: 'What earns more respect than complicated vocabulary?', options: ['Longer emails', 'Clear and concise communication', 'Using emojis everywhere'], ans: 1 },
+            { q: 'Why are clarifying questions valuable?', options: ['They prevent costly misunderstandings', 'They delay the meeting', 'They impress clients visually'], ans: 0 }
+          ]
+        },
+        listening: {
+          title: 'Opening a Short Team Update',
+          script: 'Hi everyone, thanks for joining on time. Today’s update will take just ten minutes. First, I will share our progress on the website redesign. Next, we will review two small feedback points from the client. Finally, we will confirm who is handling the launch checklist on Friday. Feel free to jump in if anything is unclear.',
+          blanks: [
+            { sentence: 'Today’s update will take just ______ minutes.', answer: 'ten' },
+            { sentence: 'Feel free to jump in if anything is ______.', answer: 'unclear' }
+          ],
+          quiz: [
+            { q: 'What is the first agenda item?', options: ['Budget planning', 'Progress on website redesign', 'Hiring new staff'], ans: 1 },
+            { q: 'When is the launch checklist scheduled?', options: ['Monday', 'Wednesday', 'Friday'], ans: 2 }
+          ]
+        },
+        writing: {
+          prompt: 'Write a short polite email (4–6 sentences) updating a manager or colleague about a task you finished or need two more days to complete.',
+          starters: ['Hi [Name], I wanted to share a quick update on...', 'Currently, I have completed...', 'Would it be possible to...'],
+          connectors: ['Regarding', 'Currently', 'Therefore', 'Please let me know', 'Best regards']
+        },
+        speaking: {
+          shadowing: [
+            'Thank you for your feedback, I will update the document today.',
+            'Could we quickly double-check the deadline for this task?',
+            'Let me summarize the main points before we wrap up.'
+          ],
+          prompt: 'Practice introducing yourself professionally in 60 seconds as if meeting a new teammate or interviewer.',
+          bullets: ['Your current role or field of study', 'One skill you are proud of', 'One goal you are working toward this year']
+        }
+      },
+      {
+        topic: 'Sleep, Energy & Healthy Habits',
+        topicId: 'Tidur, Energi & Kebiasaan Sehat',
+        reading: {
+          title: 'Sleep Is Your Secret Productivity Tool',
+          text: 'In modern culture, staying up late is often mistakenly praised as a sign of dedication. Yet science consistently proves that quality sleep is the foundation of memory, emotional stability, and creative problem-solving. While we rest, the brain organizes newly learned information—including new words and skills—into long-term memory. Adults generally thrive on seven to nine hours each night. Going to bed at roughly the same time, dimming bright lights an hour early, and keeping the room cool can dramatically boost how refreshed you feel the next morning.',
+          vocab: [
+            { word: 'foundation', pos: 'noun', meaning: 'fondasi / dasar utama', example: 'Rest is the foundation of daily energy.' },
+            { word: 'stability', pos: 'noun', meaning: 'kestabilan', example: 'Good sleep supports emotional stability.' },
+            { word: 'thrive', pos: 'verb', meaning: 'berkembang optimal / bugar', example: 'Most learners thrive on consistent sleep.' },
+            { word: 'dimming', pos: 'verb', meaning: 'meredupkan', example: 'Try dimming the lights before bedtime.' }
+          ],
+          quiz: [
+            { q: 'What does the brain do with newly learned words during sleep?', options: ['Deletes them', 'Organizes them into long-term memory', 'Mixes them randomly'], ans: 1 },
+            { q: 'How many hours do most adults need?', options: ['Four to five hours', 'Seven to nine hours', 'Eleven to twelve hours'], ans: 1 }
+          ]
+        },
+        listening: {
+          title: 'Afternoon Energy Dip',
+          script: 'Around two in the afternoon, my eyes always used to get heavy at my desk. Drinking extra espresso only made me feel jittery later at night. Instead, I started taking a brisk ten-minute walk outside right after lunch. Fresh air and natural sunlight wake me up immediately without ruining my sleep schedule.',
+          blanks: [
+            { sentence: 'I started taking a brisk ten-minute ______ outside right after lunch.', answer: 'walk' },
+            { sentence: 'Fresh air and natural ______ wake me up immediately.', answer: 'sunlight' }
+          ],
+          quiz: [
+            { q: 'What did extra espresso cause later at night?', options: ['Better focus', 'Feeling jittery', 'Instant sleep'], ans: 1 },
+            { q: 'What replaced the afternoon espresso?', options: ['A nap for two hours', 'A brisk ten-minute walk', 'Watching videos'], ans: 1 }
+          ]
+        },
+        writing: {
+          prompt: 'How do your daily sleep and energy habits look right now? Write about one realistic step to improve your rest tonight.',
+          starters: ['Lately, my sleep schedule has been...', 'When I do not get enough rest, I notice...', 'Starting tonight, I plan to...'],
+          connectors: ['As a consequence', 'However', 'Instead', 'Gradually', 'Eventually']
+        },
+        speaking: {
+          shadowing: [
+            'Getting enough sleep helps me remember new English words.',
+            'I try to dim the lights an hour before going to bed.',
+            'A short walk after lunch keeps my energy steady.'
+          ],
+          prompt: 'Talk about what you do to recharge your energy when you feel mentally exhausted.',
+          bullets: ['Recognize a sign that you are tired', 'Describe your favorite recharge activity', 'Say how you feel afterward']
+        }
+      },
+      {
+        topic: 'Learning Skills & Growth Mindset',
+        topicId: 'Belajar Skill & Pola Pikir Bertumbuh',
+        reading: {
+          title: 'Why Consistency Beats Intensity',
+          text: 'When starting a new language, motivation feels high at first. People often study for three hours on Monday, feel exhausted by Thursday, and quit completely by the weekend. Sustainable progress follows the opposite pattern: small, repeatable effort every single day. Practicing for twenty focused minutes daily keeps neural pathways active and lowers the friction of getting started. You do not need perfect grammar before speaking or huge blocks of free time. Simply showing up—even on unmotivated days—turns learning from a difficult chore into an automatic part of your identity.',
+          vocab: [
+            { word: 'sustainable', pos: 'adjective', meaning: 'berkelanjutan / tahan lama', example: 'Build a sustainable study routine.' },
+            { word: 'friction', pos: 'noun', meaning: 'hambatan / rasa berat memulai', example: 'Prepare your notebook to lower friction.' },
+            { word: 'chore', pos: 'noun', meaning: 'tugas membosankan / beban', example: 'Make learning fun, not a chore.' },
+            { word: 'identity', pos: 'noun', meaning: 'identitas diri', example: 'Daily practice shapes your identity.' }
+          ],
+          quiz: [
+            { q: 'Why do people often quit after studying three hours on Monday?', options: ['They learn too fast', 'They feel exhausted quickly', 'Books become too expensive'], ans: 1 },
+            { q: 'What lowers the friction of getting started?', options: ['Waiting for weekends', 'Short daily sessions', 'Buying ten dictionaries'], ans: 1 }
+          ]
+        },
+        listening: {
+          title: 'Embracing Mistakes While Practicing',
+          script: 'For years, I was terrified of speaking English because I hated making grammar mistakes. Then my mentor told me something unforgettable: mistakes are not proof that you are failing; they are receipts showing that you are trying. Once I accepted that every fluent speaker once stumbled over basic sentences, my confidence grew rapidly.',
+          blanks: [
+            { sentence: 'Mistakes are not proof that you are ______.', answer: 'failing' },
+            { sentence: 'Every fluent speaker once ______ over basic sentences.', answer: 'stumbled' }
+          ],
+          quiz: [
+            { q: 'What held the speaker back for years?', options: ['Lack of internet', 'Fear of making grammar mistakes', 'No textbooks'], ans: 1 },
+            { q: 'How did the mentor describe mistakes?', options: ['Wasted time', 'Receipts showing you are trying', 'Things to hide'], ans: 1 }
+          ]
+        },
+        writing: {
+          prompt: 'Reflect on your own English learning journey. What is your biggest challenge right now, and how will you overcome it with daily discipline?',
+          starters: ['To be honest, my toughest skill in English is...', 'Previously, I used to...', 'From now on, I commit to...'],
+          connectors: ['At first', 'Eventually', 'More importantly', 'Even if', 'Step by step']
+        },
+        speaking: {
+          shadowing: [
+            'Consistency always beats occasional bursts of intensity.',
+            'Making mistakes is a natural part of becoming fluent.',
+            'Showing up every single day changes everything.'
+          ],
+          prompt: 'Give advice to a friend who feels shy and discouraged about speaking English.',
+          bullets: ['Validate their feeling', 'Share one practical habit tip', 'End with an encouraging sentence']
+        }
+      },
+      {
+        topic: 'Smart Money & Mindful Spending',
+        topicId: 'Keuangan Cerdas & Bijak Berbelanja',
+        reading: {
+          title: 'The 24-Hour Pause Rule',
+          text: 'Online shopping apps make spending effortless with one-click checkouts and flashing countdown timers. Unfortunately, impulse buying often brings brief excitement followed by quiet regret. A remarkably simple defense is the 24-hour rule: whenever you spot a non-essential item you want, add it to a list and wait a full day before purchasing. Usually, the emotional urge fades overnight, giving your rational mind room to decide whether you truly need it. Over a year, those small pauses can protect your savings and fund meaningful experiences instead.',
+          vocab: [
+            { word: 'impulse', pos: 'noun', meaning: 'dorongan sesaat tanpa pikir panjang', example: 'Avoid impulse purchases late at night.' },
+            { word: 'defense', pos: 'noun', meaning: 'pertahanan / strategi pelindung', example: 'A budget is your best defense against debt.' },
+            { word: 'urge', pos: 'noun', meaning: 'keinginan kuat tiba-tiba', example: 'Wait until the urge to buy passes.' },
+            { word: 'rational', pos: 'adjective', meaning: 'rasional / masuk akal', example: 'Give your rational mind time to weigh options.' }
+          ],
+          quiz: [
+            { q: 'What should you do when you see a non-essential item online?', options: ['Buy it immediately', 'Wait 24 hours before purchasing', 'Delete the app forever'], ans: 1 },
+            { q: 'What usually happens overnight?', options: ['The emotional urge fades', 'Prices always triple', 'Shipping stops'], ans: 0 }
+          ]
+        },
+        listening: {
+          title: 'Saving for a Bigger Goal',
+          script: 'Instead of cutting out every fun activity from my budget, I automated a small transfer right on payday. Every month, a fixed amount goes straight into my travel savings account before I even see it. That way, I can enjoy coffee with friends guilt-free while steadily getting closer to my dream trip next year.',
+          blanks: [
+            { sentence: 'I automated a small ______ right on payday.', answer: 'transfer' },
+            { sentence: 'I can enjoy coffee with friends ______-free.', answer: 'guilt' }
+          ],
+          quiz: [
+            { q: 'What happens to the fixed amount on payday?', options: ['Spent on clothes', 'Moved to travel savings automatically', 'Given away'], ans: 1 },
+            { q: 'Why does the speaker feel guilt-free?', options: ['Savings are already handled', 'Coffee is free', 'Income is unlimited'], ans: 0 }
+          ]
+        },
+        writing: {
+          prompt: 'Do you consider yourself a saver or a spender? Share one experience where waiting or budgeting helped you make a better decision.',
+          starters: ['When it comes to money, I usually...', 'One thing that tempts me to spend is...', 'Looking back, I am glad I waited to buy...'],
+          connectors: ['Normally', 'Nevertheless', 'In the long run', 'For instance', 'Therefore']
+        },
+        speaking: {
+          shadowing: [
+            'I like to wait twenty-four hours before buying anything expensive.',
+            'Tracking small expenses opened my eyes to my spending habits.',
+            'Experiences usually bring more joy than buying extra things.'
+          ],
+          prompt: 'Talk about something worth saving money for and explain why it matters to you.',
+          bullets: ['What is the goal?', 'How long would it take to save?', 'How will it improve your life?']
+        }
+      },
+      {
+        topic: 'Weather, Nature & Small Talk',
+        topicId: 'Cuaca, Alam & Obrolan Ringan',
+        reading: {
+          title: 'Why Small Talk Actually Matters',
+          text: 'Many English learners dislike small talk, seeing comments about the weather or traffic as boring. However, in English-speaking cultures, casual small talk serves as an essential social bridge. It signals warmth, friendliness, and openness before diving into heavier topics. Even a brief exchange—such as commenting on a sudden afternoon storm or praising a sunlit park—creates immediate comfort between strangers. You do not need brilliant jokes to start a friendly conversation. Often, a sincere smile, a simple observation, and a genuine follow-up question are more than enough.',
+          vocab: [
+            { word: 'essential', pos: 'adjective', meaning: 'sangat penting / mendasar', example: 'Listening is essential for good conversation.' },
+            { word: 'casual', pos: 'adjective', meaning: 'santai / tidak formal', example: 'Start with a casual question about the weekend.' },
+            { word: 'exchange', pos: 'noun', meaning: 'pertukaran percakapan singkat', example: 'A brief exchange with a neighbor brightens the day.' },
+            { word: 'sincere', pos: 'adjective', meaning: 'tulus / jujur', example: 'A sincere compliment makes people smile.' }
+          ],
+          quiz: [
+            { q: 'What role does small talk play in social interactions?', options: ['A waste of time', 'A social bridge showing friendliness', 'A way to end chats'], ans: 1 },
+            { q: 'What is enough to start a friendly chat?', options: ['Brilliant jokes', 'A smile, observation, and follow-up question', 'A ten-minute speech'], ans: 1 }
+          ]
+        },
+        listening: {
+          title: 'Chatting in the Elevator',
+          script: 'What a crazy downpour this afternoon! I totally forgot my umbrella at home this morning. Hopefully it clears up before five o’clock so we do not get soaked heading back. Oh, by the way, are you doing anything relaxing this weekend? I am thinking of driving up to the hills for some cool mountain air.',
+          blanks: [
+            { sentence: 'I totally forgot my ______ at home this morning.', answer: 'umbrella' },
+            { sentence: 'I am thinking of driving up to the ______ for cool air.', answer: 'hills' }
+          ],
+          quiz: [
+            { q: 'What did the speaker forget?', options: ['Wallet', 'Umbrella', 'Laptop charger'], ans: 1 },
+            { q: 'Where is the speaker planning to go on the weekend?', options: ['The beach', 'The hills', 'A concert'], ans: 1 }
+          ]
+        },
+        writing: {
+          prompt: 'Describe your favorite type of weather or season and explain what outdoor activity you enjoy most during that time.',
+          starters: ['My favorite kind of weather is...', 'When the sky looks like that, I love to...', 'Spending time in nature makes me feel...'],
+          connectors: ['Whenever', 'Besides', 'Surprisingly', 'Unlike', 'Above all']
+        },
+        speaking: {
+          shadowing: [
+            'The weather has been quite unpredictable all week, hasn’t it?',
+            'It looks like it might clear up later this afternoon.',
+            'Do you have any fun plans coming up this weekend?'
+          ],
+          prompt: 'Practice a friendly 1-minute small talk opener about today’s weather and your weekend plans.',
+          bullets: ['Comment on today’s weather', 'Mention one enjoyable spot outdoors', 'Ask the listener a follow-up question']
+        }
+      },
+      {
+        topic: 'Movies, Books & Expressing Opinions',
+        topicId: 'Film, Buku & Menyampaikan Opini',
+        reading: {
+          title: 'Why Great Stories Stay With Us',
+          text: 'Whether told through a gripping novel, a thoughtful film, or a memorable podcast, stories allow us to experience lives very different from our own. When we follow a character facing difficult decisions, our empathy naturally expands. Stories also serve as remarkable language teachers because vocabulary appears inside vivid emotional moments rather than dry textbook lists. Next time you watch a movie you love, try noticing why a particular scene moved you—and practice summarizing the plot out loud in three simple English sentences.',
+          vocab: [
+            { word: 'gripping', pos: 'adjective', meaning: 'sangat memikat / seru', example: 'I could not put down that gripping novel.' },
+            { word: 'empathy', pos: 'noun', meaning: 'empati / ikut merasakan', example: 'Reading fiction builds empathy.' },
+            { word: 'vivid', pos: 'adjective', meaning: 'hidup / jelas terbayang', example: 'Her story painted a vivid picture.' },
+            { word: 'summarizing', pos: 'verb', meaning: 'merangkum inti cerita', example: 'Practice summarizing the plot in your own words.' }
+          ],
+          quiz: [
+            { q: 'How do stories help us learn vocabulary effectively?', options: ['Through dry lists', 'Through vivid emotional moments', 'By repeating single letters'], ans: 1 },
+            { q: 'What follow-up exercise does the author recommend?', options: ['Translating every subtitle', 'Summarizing the plot in three sentences', 'Memorizing actor names'], ans: 1 }
+          ]
+        },
+        listening: {
+          title: 'Recommending a Movie to a Friend',
+          script: 'If you have a free evening this week, you should definitely watch that documentary we talked about. The pacing is a little slow during the first twenty minutes, so stay patient. Once the main journey starts, though, the cinematography is breathtaking and the ending completely surprised me. Honestly, it stayed in my head for days.',
+          blanks: [
+            { sentence: 'The pacing is a little ______ during the first twenty minutes.', answer: 'slow' },
+            { sentence: 'The ending completely ______ me.', answer: 'surprised' }
+          ],
+          quiz: [
+            { q: 'What warning does the speaker give?', options: ['Too scary', 'Slow first twenty minutes', 'Bad sound quality'], ans: 1 },
+            { q: 'How did the speaker react to the ending?', options: ['Bored', 'Confused', 'Completely surprised'], ans: 2 }
+          ]
+        },
+        writing: {
+          prompt: 'Recommend a movie, series, book, or YouTube channel that you love. Summarize it briefly without major spoilers and explain why others should check it out.',
+          starters: ['One movie/book I strongly recommend is...', 'It tells the story of...', 'What impressed me most was...'],
+          connectors: ['From my perspective', 'Although', 'What stands out', 'In particular', 'Definitely']
+        },
+        speaking: {
+          shadowing: [
+            'From my point of view, the storyline was really inspiring.',
+            'I would definitely recommend this film to my friends.',
+            'The ending was completely different from what I expected.'
+          ],
+          prompt: 'Give a mini 60-second review of the last movie, video, or book you finished.',
+          bullets: ['Title and genre', 'One thing you loved about it', 'Who would enjoy it (rating out of 10)']
+        }
+      }
+    ];
+
+    /* ============================================================================
+       STATE & PERSISTENCE (Local Timezone YYYY-MM-DD — aman untuk WIB UTC+7!)
+       ============================================================================ */
+    let state = null;
+    let currentView = 'dashboard';
+    let currentHistoryTab = 'vocab';
+    let activeTimers = {}; // { skillId: { intervalId, running, elapsedThisRun } }
+    let skillMode = { reading: 'app', listening: 'app', writing: 'app', speaking: 'app' }; // 'app' | 'external'
+    let listeningTranscriptVisible = false;
+    let speakingRec = null;
+    let isRecording = false;
+    let activeFlashcardIdx = 0;
+    let activeVocabObj = null;
+
+    function getLocalDateKey(dateObj = new Date()) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function shiftDateKey(dateKey, deltaDays) {
+      const [y, m, d] = dateKey.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      dt.setDate(dt.getDate() + deltaDays);
+      return getLocalDateKey(dt);
+    }
+
+    function formatDisplayDate(dateKey) {
+      const [y, m, d] = dateKey.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      return dt.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    }
+
+    function getDefaultTopicIndexForDate(dateKey) {
+      const [y, m, d] = dateKey.split('-').map(Number);
+      const dayEpoch = Math.floor(new Date(y, m - 1, d).getTime() / 86400000);
+      return Math.abs(dayEpoch) % DAILY_MODULES.length;
+    }
+
+    function createEmptyDay(dateKey) {
+      return {
+        reading: { done: false, mode: 'app', note: '', seconds: 0, quizAns: {}, at: null },
+        listening: { done: false, mode: 'app', note: '', seconds: 0, blanksAns: ['', ''], quizAns: {}, at: null },
+        writing: { done: false, mode: 'app', text: '', wordCount: 0, note: '', seconds: 0, checks: {}, at: null },
+        speaking: { done: false, mode: 'app', transcript: '', note: '', seconds: 0, checks: {}, at: null },
+        frozen: false,
+        topicIndex: getDefaultTopicIndexForDate(dateKey),
+        celebrated: false
+      };
+    }
+
+    function createDefaultState() {
+      const today = getLocalDateKey();
+      return {
+        profile: {
+          name: 'Learner',
+          level: 'B1',
+          intensity: 'normal',
+          anchorTime: '07:00',
+          anchorHabit: 'Setelah minum kopi/teh pagi',
+          soundEnabled: true,
+          streakFreezes: 1,
+          lastFreezeEarnedAtStreak: 0,
+          createdAt: today
+        },
+        days: { [today]: createEmptyDay(today) },
+        customVocab: [
+          { word: 'consistent', meaning: 'konsisten / rutin tanpa putus', example: 'Being consistent beats studying once in a while.', date: today }
+        ],
+        commitmentSigned: false,
+        darkMode: window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createDefaultState();
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object' || !parsed.days || !parsed.profile) {
+          return createDefaultState();
+        }
+        return parsed;
+      } catch (e) {
+        console.warn('Gagal memuat localStorage:', e);
+        return createDefaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Gagal menyimpan localStorage:', e);
+      }
+    }
+
+    function getTodayRecord() {
+      const key = getLocalDateKey();
+      if (!state.days[key]) {
+        state.days[key] = createEmptyDay(key);
+        saveState();
+      }
+      return state.days[key];
+    }
+
+    function getActiveModule() {
+      const rec = getTodayRecord();
+      const idx = (typeof rec.topicIndex === 'number' ? rec.topicIndex : 0) % DAILY_MODULES.length;
+      return DAILY_MODULES[(idx + DAILY_MODULES.length) % DAILY_MODULES.length];
+    }
+
+    /* ============================================================================
+       KALKULASI STREAK, LEVEL, XP & KONSISTENSI
+       ============================================================================ */
+    function countDoneSkills(dayRec) {
+      if (!dayRec) return 0;
+      return SKILL_ORDER.reduce((acc, s) => acc + (dayRec[s]?.done ? 1 : 0), 0);
+    }
+
+    function isDayComplete(dayRec) {
+      if (!dayRec) return false;
+      return dayRec.frozen === true || countDoneSkills(dayRec) === 4;
+    }
+
+    function computeStats() {
+      const todayKey = getLocalDateKey();
+      let totalPerfect = 0;
+      let totalSkillsDone = 0;
+      let bestStreak = 0;
+
+      const allKeys = Object.keys(state.days).sort();
+      // Hitung total & rekor terbaik
+      let running = 0;
+      let prevKey = null;
+      for (const k of allKeys) {
+        const rec = state.days[k];
+        const cnt = countDoneSkills(rec);
+        totalSkillsDone += cnt;
+        if (cnt === 4) totalPerfect++;
+
+        if (isDayComplete(rec)) {
+          if (prevKey && shiftDateKey(prevKey, 1) === k) {
+            running++;
+          } else {
+            running = 1;
+          }
+          if (running > bestStreak) bestStreak = running;
+          prevKey = k;
+        } else {
+          running = 0;
+          prevKey = null;
+        }
+      }
+
+      // Hitung current streak (hari ini jika lengkap, atau mundur dari kemarin)
+      let currentStreak = 0;
+      let cursor = isDayComplete(state.days[todayKey]) ? todayKey : shiftDateKey(todayKey, -1);
+      while (state.days[cursor] && isDayComplete(state.days[cursor])) {
+        currentStreak++;
+        cursor = shiftDateKey(cursor, -1);
+      }
+
+      // XP & Level
+      const xp = totalSkillsDone * 25 + totalPerfect * 50 + (state.customVocab?.length || 0) * 10;
+      const level = Math.floor(xp / 250) + 1;
+
+      return { currentStreak, bestStreak, totalPerfect, totalSkillsDone, xp, level };
+    }
+
+    /* ============================================================================
+       AUDIO FEEDBACK (TONE.JS) & TEXT-TO-SPEECH (WEB SPEECH API)
+       ============================================================================ */
+    async function playTone(type) {
+      if (!state.profile.soundEnabled) return;
+      try {
+        if (typeof Tone === 'undefined') return;
+        await Tone.start();
+        const synth = new Tone.PolySynth(Tone.Synth, {
+          oscillator: { type: 'sine' },
+          envelope: { attack: 0.02, decay: 0.2, sustain: 0.1, release: 0.6 }
+        }).toDestination();
+        synth.volume.value = -10;
+
+        if (type === 'complete') {
+          synth.triggerAttackRelease(['C5', 'E5'], '8n');
+        } else if (type === 'celebrate') {
+          const now = Tone.now();
+          synth.triggerAttackRelease('C5', '8n', now);
+          synth.triggerAttackRelease('E5', '8n', now + 0.1);
+          synth.triggerAttackRelease('G5', '8n', now + 0.2);
+          synth.triggerAttackRelease('C6', '4n', now + 0.32);
+        } else if (type === 'tick') {
+          synth.triggerAttackRelease('G5', '32n');
+        } else if (type === 'timerEnd') {
+          const now = Tone.now();
+          synth.triggerAttackRelease('A4', '8n', now);
+          synth.triggerAttackRelease('A5', '4n', now + 0.15);
+        }
+      } catch (e) {
+        // Diamkan error audio agar app tetap lancar
+      }
+    }
+
+    function speakText(text, rate = 1.0, onEnd = null) {
+      try {
+        if (!('speechSynthesis' in window)) {
+          showToast('Browser ini belum mendukung fitur pembaca suara otomatis.', 'warn');
+          return;
+        }
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'en-US';
+        utter.rate = rate;
+
+        // Pilih suara bahasa Inggris yang natural jika tersedia
+        const voices = window.speechSynthesis.getVoices();
+        const preferred = voices.find(v => /en[-_](US|GB)/i.test(v.lang) && /Google|Samantha|Natural|Aria|Jenny/i.test(v.name))
+                       || voices.find(v => /^en/i.test(v.lang));
+        if (preferred) utter.voice = preferred;
+
+        utter.onend = () => { if (onEnd) onEnd(); };
+        utter.onerror = () => { if (onEnd) onEnd(); };
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        showToast('Tidak dapat memutar suara saat ini.', 'warn');
+      }
+    }
+
+    function stopSpeech() {
+      try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
+    }
+
+    /* ============================================================================
+       UTILITAS UI: TOAST, MODAL, CLIPBOARD, CONFETTI
+       ============================================================================ */
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const styles = {
+        info: 'bg-slate-900 text-white dark:bg-white dark:text-slate-900',
+        success: 'bg-emerald-600 text-white',
+        warn: 'bg-amber-500 text-white',
+        error: 'bg-rose-600 text-white'
+      };
+      el.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-soft-lg text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all duration-300 ${styles[type] || styles.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateX(20px)';
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    function openModal(id) {
+      const m = document.getElementById(id);
+      if (m) {
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      }
+    }
+
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      if (m) {
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      }
+    }
+
+    function triggerConfetti() {
+      const layer = document.getElementById('confetti-layer');
+      layer.innerHTML = '';
+      const colors = ['#4f46e5', '#0d9488', '#f59e0b', '#e11d48', '#10b981', '#38bdf8'];
+      for (let i = 0; i < 42; i++) {
+        const piece = document.createElement('div');
+        piece.className = 'confetti-piece';
+        piece.style.left = `${Math.random() * 100}vw`;
+        piece.style.backgroundColor = colors[i % colors.length];
+        piece.style.animationDelay = `${Math.random() * 0.6}s`;
+        piece.style.animationDuration = `${2.2 + Math.random() * 1.4}s`;
+        layer.appendChild(piece);
+      }
+      setTimeout(() => { layer.innerHTML = ''; }, 4200);
+    }
+
+    function copyTextFallback(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Berhasil disalin ke clipboard!', 'success');
+      } catch (e) {
+        showToast('Gagal menyalin teks.', 'error');
+      }
+      ta.remove();
+    }
+
+    function escapeHTML(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[m]);
+    }
+
+    function formatMMSS(totalSec) {
+      const s = Math.max(0, Math.floor(totalSec || 0));
+      const mm = String(Math.floor(s / 60)).padStart(2, '0');
+      const ss = String(s % 60).padStart(2, '0');
+      return `${mm}:${ss}`;
+    }
+
+    /* ============================================================================
+       THEME & SOUND TOGGLES
+       ============================================================================ */
+    function applyTheme() {
+      const html = document.documentElement;
+      if (state.darkMode) html.classList.add('dark');
+      else html.classList.remove('dark');
+
+      const btn = document.getElementById('btn-theme-toggle');
+      if (btn) {
+        btn.innerHTML = state.darkMode
+          ? `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" /></svg>`
+          : `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" /></svg>`;
+      }
+    }
+
+    function toggleTheme() {
+      state.darkMode = !state.darkMode;
+      saveState();
+      applyTheme();
+    }
+
+    function updateSoundIcon() {
+      const btn = document.getElementById('btn-sound-toggle');
+      if (!btn) return;
+      btn.innerHTML = state.profile.soundEnabled
+        ? `<svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" /></svg>`
+        : `<svg class="w-5 h-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" /><path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" /></svg>`;
+    }
+
+    function toggleSound() {
+      state.profile.soundEnabled = !state.profile.soundEnabled;
+      saveState();
+      updateSoundIcon();
+      showToast(state.profile.soundEnabled ? 'Efek suara diaktifkan' : 'Efek suara dimatikan');
+    }
+
+    /* ============================================================================
+       NAVIGASI ANTAR TAB
+       ============================================================================ */
+    function navigate(view) {
+      stopSpeech();
+      if (isRecording) stopSpeechRecognition();
+      currentView = view;
+
+      document.querySelectorAll('.view-section').forEach(sec => sec.classList.add('hidden'));
+      const target = document.getElementById(`view-${view}`);
+      if (target) {
+        target.classList.remove('hidden');
+        target.classList.remove('animate-panel');
+        void target.offsetWidth;
+        target.classList.add('animate-panel');
+      }
+
+      // Highlight desktop pills
+      document.querySelectorAll('.nav-pill').forEach(btn => {
+        const active = btn.dataset.nav === view;
+        btn.className = active
+          ? 'nav-pill px-3.5 py-1.5 rounded-xl text-sm font-semibold transition-all bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm flex items-center gap-1.5'
+          : 'nav-pill px-3.5 py-1.5 rounded-xl text-sm font-medium transition-all text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1.5';
+      });
+
+      // Highlight mobile nav
+      document.querySelectorAll('.mob-nav').forEach(btn => {
+        const active = btn.dataset.nav === view;
+        btn.className = active
+          ? 'mob-nav flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-bold transition-colors text-indigo-600 dark:text-indigo-400 bg-indigo-50/70 dark:bg-indigo-950/40 relative'
+          : 'mob-nav flex flex-col items-center justify-center py-1.5 rounded-xl text-[10px] font-medium transition-colors text-slate-500 dark:text-slate-400 relative';
+      });
+
+      // Render view terkait
+      if (view === 'dashboard') renderDashboard();
+      else if (SKILL_ORDER.includes(view)) renderSkillWorkspace(view);
+      else if (view === 'history') renderHistoryView();
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function goToNextIncompleteSkill() {
+      const rec = getTodayRecord();
+      const next = SKILL_ORDER.find(s => !rec[s].done) || 'reading';
+      navigate(next);
+    }
+
+    /* ============================================================================
+       TIMER FOKUS PER SKILL
+       ============================================================================ */
+    function toggleSkillTimer(skillId) {
+      if (!activeTimers[skillId]) {
+        activeTimers[skillId] = { intervalId: null, running: false };
+      }
+      const t = activeTimers[skillId];
+      const rec = getTodayRecord();
+
+      if (t.running) {
+        clearInterval(t.intervalId);
+        t.running = false;
+        saveState();
+        updateTimerUI(skillId);
+      } else {
+        t.running = true;
+        playTone('tick');
+        t.intervalId = setInterval(() => {
+          const todayRec = getTodayRecord();
+          todayRec[skillId].seconds = (todayRec[skillId].seconds || 0) + 1;
+          saveState();
+          updateTimerUI(skillId);
+          // Bunyi lonceng tepat saat target durasi tercapai
+          const targetSec = INTENSITY_CONFIG[state.profile.intensity].perSkillMin * 60;
+          if (todayRec[skillId].seconds === targetSec) {
+            playTone('timerEnd');
+            showToast(`🎯 Target waktu ${SKILLS[skillId].name} (${targetSec / 60} mnt) tercapai!`, 'success');
+          }
+        }, 1000);
+        updateTimerUI(skillId);
+      }
+    }
+
+    function updateTimerUI(skillId) {
+      const el = document.getElementById(`timer-display-${skillId}`);
+      const btn = document.getElementById(`timer-btn-${skillId}`);
+      if (!el || !btn) return;
+      const rec = getTodayRecord();
+      const running = activeTimers[skillId]?.running;
+      el.textContent = formatMMSS(rec[skillId].seconds || 0);
+      btn.textContent = running ? '⏸ Jeda Timer' : '▶ Mulai Timer';
+    }
+
+    /* ============================================================================
+       COMPLETION LOGIC & STREAK FREEZE
+       ============================================================================ */
+    function markSkillDone(skillId, options = {}) {
+      const rec = getTodayRecord();
+      const wasAllDone = countDoneSkills(rec) === 4;
+
+      rec[skillId].done = true;
+      rec[skillId].mode = options.mode || rec[skillId].mode || 'app';
+      rec[skillId].at = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      if (typeof options.note === 'string') rec[skillId].note = options.note;
+
+      // Hentikan timer skill tersebut bila sedang berjalan
+      if (activeTimers[skillId]?.running) {
+        clearInterval(activeTimers[skillId].intervalId);
+        activeTimers[skillId].running = false;
+      }
+
+      const nowDoneCount = countDoneSkills(rec);
+      const stats = computeStats();
+
+      // Hadiah 1 token Streak Freeze setiap kelipatan 7 hari streak!
+      if (stats.currentStreak > 0 && stats.currentStreak % 7 === 0 && stats.currentStreak !== state.profile.lastFreezeEarnedAtStreak) {
+        state.profile.streakFreezes = (state.profile.streakFreezes || 0) + 1;
+        state.profile.lastFreezeEarnedAtStreak = stats.currentStreak;
+        showToast('🎁 Bonus disiplin 7 hari! Kamu dapat +1 Token Freeze.', 'success');
+      }
+
+      saveState();
+      updateHeaderAndDots();
+
+      if (nowDoneCount === 4 && !wasAllDone && !rec.celebrated) {
+        rec.celebrated = true;
+        saveState();
+        playTone('celebrate');
+        triggerConfetti();
+        document.getElementById('cel-streak-num').textContent = stats.currentStreak;
+        openModal('modal-celebration');
+      } else {
+        playTone('complete');
+        showToast(`✅ ${SKILLS[skillId].name} selesai hari ini! (${nowDoneCount}/4)`, 'success');
+      }
+
+      if (currentView === 'dashboard') renderDashboard();
+      else if (currentView === skillId) renderSkillWorkspace(skillId);
+    }
+
+    function unmarkSkillDone(skillId) {
+      const rec = getTodayRecord();
+      rec[skillId].done = false;
+      saveState();
+      updateHeaderAndDots();
+      showToast(`Status ${SKILLS[skillId].name} dikembalikan ke belum selesai.`);
+      if (currentView === 'dashboard') renderDashboard();
+      else if (currentView === skillId) renderSkillWorkspace(skillId);
+    }
+
+    function applyFreezeToYesterday() {
+      const yKey = shiftDateKey(getLocalDateKey(), -1);
+      if ((state.profile.streakFreezes || 0) <= 0) {
+        showToast('Token Freeze habis.', 'warn');
+        return;
+      }
+      if (!state.days[yKey]) state.days[yKey] = createEmptyDay(yKey);
+      state.days[yKey].frozen = true;
+      state.profile.streakFreezes -= 1;
+      saveState();
+      playTone('complete');
+      showToast('❄️ Streak kemarin berhasil diselamatkan dengan Token Freeze!', 'success');
+      renderDashboard();
+      updateHeaderAndDots();
+    }
+
+    function cycleTopic(delta) {
+      const rec = getTodayRecord();
+      rec.topicIndex = (rec.topicIndex + delta + DAILY_MODULES.length) % DAILY_MODULES.length;
+      listeningTranscriptVisible = false;
+      saveState();
+      renderDashboard();
+      showToast(`Tema diganti: ${getActiveModule().topic}`);
+    }
+
+    /* ============================================================================
+       RENDER HEADER & INDIKATOR MOBILE
+       ============================================================================ */
+    function updateHeaderAndDots() {
+      const stats = computeStats();
+      const rec = getTodayRecord();
+      const el = document.getElementById('header-streak-count');
+      if (el) el.textContent = stats.currentStreak;
+
+      SKILL_ORDER.forEach(s => {
+        const dot = document.querySelector(`.mob-dot-${s}`);
+        if (dot) {
+          if (rec[s].done) dot.classList.remove('hidden');
+          else dot.classList.add('hidden');
+        }
+      });
+    }
+
+    /* ============================================================================
+       RENDER DASHBOARD
+       ============================================================================ */
+    function renderDashboard() {
+      const todayKey = getLocalDateKey();
+      const rec = getTodayRecord();
+      const stats = computeStats();
+      const mod = getActiveModule();
+      const intensity = INTENSITY_CONFIG[state.profile.intensity] || INTENSITY_CONFIG.normal;
+      const doneCount = countDoneSkills(rec);
+
+      updateHeaderAndDots();
+
+      // Greeting berdasarkan jam lokal
+      const hour = new Date().getHours();
+      const greet = hour < 11 ? 'Selamat pagi' : hour < 15 ? 'Selamat siang' : hour < 18 ? 'Selamat sore' : 'Selamat malam';
+      const userName = state.profile.name && state.profile.name !== 'Learner' ? `, ${state.profile.name}` : '';
+      document.getElementById('dashboard-greeting').textContent = `${greet}${userName}!`;
+      document.getElementById('dashboard-subtitle').textContent = doneCount === 4
+        ? 'Target 4/4 hari ini sudah tuntas! Istirahat yang baik atau review flashcard vocab.'
+        : `Selesaikan ${4 - doneCount} kemampuan lagi hari ini agar rantai disiplinmu tetap menyala.`;
+
+      document.getElementById('today-date-badge').textContent = formatDisplayDate(todayKey);
+      document.getElementById('today-level-badge').textContent = `Level ${state.profile.level} • ${intensity.label}`;
+      document.getElementById('today-anchor-badge').textContent = `⏰ ${state.profile.anchorTime}`;
+      document.getElementById('today-topic-title').textContent = `${mod.topic} (${mod.topicId})`;
+      document.getElementById('anchor-inline-text').textContent = state.profile.anchorHabit || 'Setelah aktivitas pagi';
+
+      // Progress Ring SVG
+      const circumference = 314.16;
+      const offset = circumference - (doneCount / 4) * circumference;
+      document.getElementById('progress-ring-bar').style.strokeDashoffset = offset;
+      document.getElementById('ring-count-text').textContent = `${doneCount}/4`;
+
+      // Total durasi hari ini
+      const totalSec = SKILL_ORDER.reduce((sum, s) => sum + (rec[s].seconds || 0), 0);
+      document.getElementById('today-total-time').textContent = `${Math.floor(totalSec / 60)} mnt`;
+      document.getElementById('today-target-time').textContent = `${intensity.perSkillMin * 4} mnt`;
+      document.getElementById('freeze-token-count').textContent = `❄️ ${state.profile.streakFreezes || 0} tersisa`;
+
+      // Smart CTA label
+      const nextSkill = SKILL_ORDER.find(s => !rec[s].done);
+      document.getElementById('smart-next-label').textContent = nextSkill
+        ? `Lanjut: ${SKILLS[nextSkill].name} (${SKILLS[nextSkill].labelId})`
+        : 'Review Ulang Reading';
+
+      // Render 4 Skill Cards
+      const grid = document.getElementById('dashboard-skill-cards');
+      grid.innerHTML = SKILL_ORDER.map(s => {
+        const meta = SKILLS[s];
+        const sRec = rec[s];
+        const minSpent = Math.floor((sRec.seconds || 0) / 60);
+        const pct = Math.min(100, sRec.done ? 100 : Math.round(((sRec.seconds || 0) / (intensity.perSkillMin * 60)) * 100));
+
+        return `
+          <div onclick="navigate('${s}')" class="group cursor-pointer bg-white dark:bg-slate-900 rounded-3xl border ${sRec.done ? 'border-emerald-300 dark:border-emerald-800/80 ring-1 ring-emerald-200/60 dark:ring-emerald-900/40' : 'border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'} shadow-soft p-5 flex flex-col justify-between gap-4 transition-all hover:-translate-y-0.5">
+            <div class="space-y-3">
+              <div class="flex items-start justify-between gap-2">
+                <div class="w-11 h-11 rounded-2xl flex items-center justify-center ${meta.badgeClass}">
+                  ${meta.icon}
+                </div>
+                ${sRec.done
+                  ? `<span class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">✓ Selesai</span>`
+                  : `<span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">Belum</span>`
+                }
+              </div>
+              <div>
+                <div class="flex items-baseline gap-2">
+                  <h3 class="text-lg font-extrabold text-slate-900 dark:text-white">${meta.name}</h3>
+                  <span class="text-xs text-slate-400 font-medium">${meta.labelId}</span>
+                </div>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">${meta.desc}</p>
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <div class="flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                <span>${sRec.done && sRec.mode === 'external' ? 'Log Mandiri' : `${minSpent} / ${intensity.perSkillMin} mnt`}</span>
+                <span>${sRec.done ? '100%' : `${pct}%`}</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div class="h-full rounded-full transition-all duration-500" style="width: ${pct}%; background-color: ${sRec.done ? '#10b981' : meta.hex}"></div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Statistik cards
+      document.getElementById('stat-current-streak').textContent = stats.currentStreak;
+      document.getElementById('stat-best-streak').textContent = stats.bestStreak;
+      document.getElementById('stat-total-perfect').textContent = stats.totalPerfect;
+      document.getElementById('stat-level-xp').textContent = `Lv.${stats.level}`;
+      document.getElementById('stat-xp-sub').textContent = `${stats.xp} XP`;
+
+      // Render Heatmap 30 hari terakhir
+      renderHeatmap();
+
+      // Cek apakah kemarin terlewat & punya token freeze
+      const yKey = shiftDateKey(todayKey, -1);
+      const yRec = state.days[yKey];
+      const yBanner = document.getElementById('yesterday-freeze-banner');
+      if (stats.currentStreak === 0 && (state.profile.streakFreezes || 0) > 0 && !isDayComplete(yRec) && state.profile.createdAt <= yKey) {
+        yBanner.classList.remove('hidden');
+      } else {
+        yBanner.classList.add('hidden');
+      }
+
+      // Render Commitment Contract
+      const cBox = document.getElementById('commitment-box');
+      if (state.commitmentSigned) {
+        cBox.innerHTML = `
+          <div class="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-bold">
+            <span>🤝</span> Komitmen Disiplin Aktif
+          </div>
+          <p class="text-slate-600 dark:text-slate-300 leading-relaxed">
+            "Saya berjanji melatih 4 kemampuan bahasa Inggris setiap hari pukul <strong>${state.profile.anchorTime}</strong> (${escapeHTML(state.profile.anchorHabit)})."
+          </p>
+        `;
+      } else {
+        cBox.innerHTML = `
+          <div class="font-bold text-slate-800 dark:text-slate-100">Buat Janji Pribadi (Contract)</div>
+          <p class="text-slate-600 dark:text-slate-400 leading-relaxed">
+            "Saya berkomitmen berlatih 4 skill setiap hari pukul <strong>${state.profile.anchorTime}</strong> minimal ${intensity.perSkillMin * 4} menit."
+          </p>
+          <button onclick="signCommitment()" class="w-full py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-semibold hover:opacity-90 transition-opacity">
+            ✍️ Saya Berkomitmen Mulai Hari Ini
+          </button>
+        `;
+      }
+    }
+
+    function signCommitment() {
+      state.commitmentSigned = true;
+      saveState();
+      playTone('complete');
+      showToast('Komitmen ditandatangani! Ayo jaga konsistensimu.', 'success');
+      renderDashboard();
+    }
+
+    function renderHeatmap() {
+      const todayKey = getLocalDateKey();
+      const grid = document.getElementById('heatmap-grid');
+      const cells = [];
+
+      for (let i = 29; i >= 0; i--) {
+        const key = shiftDateKey(todayKey, -i);
+        const rec = state.days[key];
+        const count = countDoneSkills(rec);
+        const isFrozen = rec?.frozen === true;
+        const isToday = key === todayKey;
+
+        let colorCls = 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500';
+        if (isFrozen) colorCls = 'bg-sky-200 dark:bg-sky-900/70 text-sky-800 dark:text-sky-200';
+        else if (count === 1) colorCls = 'bg-emerald-200 dark:bg-emerald-900/60 text-emerald-900 dark:text-emerald-200';
+        else if (count === 2) colorCls = 'bg-emerald-300 dark:bg-emerald-800 text-emerald-950 dark:text-emerald-100';
+        else if (count === 3) colorCls = 'bg-emerald-400 dark:bg-emerald-600 text-white';
+        else if (count === 4) colorCls = 'bg-emerald-600 dark:bg-emerald-500 text-white shadow-sm';
+
+        const dayNum = parseInt(key.split('-')[2], 10);
+        cells.push(`
+          <button onclick="inspectHeatmapDay('${key}')" title="${key}: ${isFrozen ? 'Freeze' : count + '/4'}" class="aspect-square rounded-xl flex flex-col items-center justify-center text-[11px] font-bold transition-transform hover:scale-105 ${colorCls} ${isToday ? 'ring-2 ring-indigo-500 ring-offset-2 dark:ring-offset-slate-900' : ''}">
+            <span>${isFrozen ? '❄️' : dayNum}</span>
+          </button>
+        `);
+      }
+      grid.innerHTML = cells.join('');
+    }
+
+    function inspectHeatmapDay(dateKey) {
+      const rec = state.days[dateKey];
+      const box = document.getElementById('heatmap-detail');
+      const dateStr = formatDisplayDate(dateKey);
+
+      if (!rec) {
+        box.innerHTML = `<span><strong>${dateStr}</strong>: Belum ada aktivitas tercatat.</span>`;
+        return;
+      }
+
+      if (rec.frozen) {
+        box.innerHTML = `<span><strong>${dateStr}</strong>: ❄️ Hari ini dilindungi Token Freeze.</span>`;
+        return;
+      }
+
+      const badges = SKILL_ORDER.map(s => {
+        const ok = rec[s]?.done;
+        return `<span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold ${ok ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300' : 'bg-slate-200 text-slate-500 dark:bg-slate-700 dark:text-slate-400'}">${ok ? '✓' : '·'} ${SKILLS[s].name}</span>`;
+      }).join(' ');
+
+      box.innerHTML = `
+        <span class="font-semibold text-slate-800 dark:text-slate-100">${dateStr} (${countDoneSkills(rec)}/4)</span>
+        <div class="flex flex-wrap gap-1.5">${badges}</div>
+      `;
+    }
+
+    /* ============================================================================
+       RENDER WORKSPACE PER SKILL (App Practice + External Log Mode)
+       ============================================================================ */
+    function setSkillMode(skillId, mode) {
+      skillMode[skillId] = mode;
+      renderSkillWorkspace(skillId);
+    }
+
+    function renderSkillWorkspace(skillId) {
+      const container = document.querySelector(`.skill-workspace[data-skill="${skillId}"]`);
+      if (!container) return;
+
+      const meta = SKILLS[skillId];
+      const rec = getTodayRecord();
+      const sRec = rec[skillId];
+      const mod = getActiveModule();
+      const intensity = INTENSITY_CONFIG[state.profile.intensity];
+      const mode = skillMode[skillId] || 'app';
+      const timerRunning = activeTimers[skillId]?.running;
+
+      // Top Header Card milik Workspace
+      const headerHTML = `
+        <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-soft p-5 sm:p-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-start gap-3.5">
+              <div class="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${meta.badgeClass}">
+                ${meta.icon}
+              </div>
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">${meta.name}</h1>
+                  <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${meta.labelId}</span>
+                  ${sRec.done ? `<span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">✓ Selesai ${sRec.at ? `• ${sRec.at}` : ''}</span>` : ''}
+                </div>
+                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">Tema: <strong class="text-slate-700 dark:text-slate-200">${mod.topic}</strong> • Target ${intensity.perSkillMin} mnt</p>
+              </div>
+            </div>
+
+            <!-- Focus Timer Control -->
+            <div class="flex items-center gap-2 bg-slate-50 dark:bg-slate-800/70 p-2 rounded-2xl border border-slate-200/70 dark:border-slate-700/70 self-start sm:self-auto">
+              <div id="timer-display-${skillId}" class="px-2.5 font-mono text-base sm:text-lg font-bold tabular-nums text-slate-900 dark:text-white">
+                ${formatMMSS(sRec.seconds || 0)}
+              </div>
+              <button id="timer-btn-${skillId}" onclick="toggleSkillTimer('${skillId}')" class="px-3.5 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold hover:opacity-90 transition-opacity whitespace-nowrap">
+                ${timerRunning ? '⏸ Jeda Timer' : '▶ Mulai Timer'}
+              </button>
+            </div>
+          </div>
+
+          <!-- Toggle Mode: Latihan Bawaan vs Log Mandiri -->
+          <div class="flex flex-wrap items-center justify-between gap-3 mt-5 pt-4 border-t border-slate-100 dark:border-slate-800">
+            <div class="inline-flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+              <button onclick="setSkillMode('${skillId}','app')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${mode === 'app' ? 'bg-white dark:bg-slate-900 shadow-sm text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}">
+                Latihan Bawaan
+              </button>
+              <button onclick="setSkillMode('${skillId}','external')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${mode === 'external' ? 'bg-white dark:bg-slate-900 shadow-sm text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}">
+                Catat Sumber Luar
+              </button>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button onclick="cycleTopic(1); renderSkillWorkspace('${skillId}');" class="text-xs font-semibold text-slate-500 hover:text-slate-900 dark:hover:text-white px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                🔄 Ganti Materi
+              </button>
+              ${sRec.done ? `<button onclick="unmarkSkillDone('${skillId}')" class="text-xs font-semibold text-rose-500 hover:underline px-2">Batal Selesai</button>` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+
+      let bodyHTML = '';
+      if (mode === 'external') {
+        bodyHTML = `
+          <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-soft p-5 sm:p-6 space-y-4">
+            <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+              <strong>💡 Ide Latihan Mandiri ${meta.name}:</strong> ${meta.externalTips}
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Apa yang kamu praktikkan hari ini?</label>
+              <textarea id="ext-note-${skillId}" rows="4" placeholder="Contoh: Menonton TED Talk tentang habit selama 12 menit, mencatat 5 kata baru..." class="w-full p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">${escapeHTML(sRec.note || '')}</textarea>
+            </div>
+            <button onclick="submitExternalLog('${skillId}')" class="w-full sm:w-auto px-6 py-3 rounded-2xl font-bold text-sm shadow-sm transition-all ${meta.btnClass}">
+              ✓ Simpan Log & Tandai ${meta.name} Selesai
+            </button>
+          </div>
+        `;
+      } else {
+        if (skillId === 'reading') bodyHTML = buildReadingHTML(mod.reading, sRec);
+        else if (skillId === 'listening') bodyHTML = buildListeningHTML(mod.listening, sRec);
+        else if (skillId === 'writing') bodyHTML = buildWritingHTML(mod.writing, sRec, intensity);
+        else if (skillId === 'speaking') bodyHTML = buildSpeakingHTML(mod.speaking, sRec, intensity);
+      }
+
+      // Tombol Navigasi Bawah ke Skill Berikutnya
+      const idx = SKILL_ORDER.indexOf(skillId);
+      const nextSkill = SKILL_ORDER[idx + 1];
+      const footerNavHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <button onclick="navigate('dashboard')" class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800">
+            ← Kembali ke Beranda
+          </button>
+          ${nextSkill ? `
+            <button onclick="navigate('${nextSkill}')" class="px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs sm:text-sm font-semibold hover:opacity-90">
+              Lanjut ke ${SKILLS[nextSkill].name} →
+            </button>
+          ` : `
+            <button onclick="navigate('dashboard')" class="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs sm:text-sm font-semibold hover:bg-emerald-700">
+              Lihat Ringkasan Hari Ini →
+            </button>
+          `}
+        </div>
+      `;
+
+      container.innerHTML = headerHTML + bodyHTML + footerNavHTML;
+
+      // Inisialisasi khusus per skill
+      if (skillId === 'writing' && mode === 'app') {
+        updateWritingStats();
+      }
+    }
+
+    function submitExternalLog(skillId) {
+      const val = (document.getElementById(`ext-note-${skillId}`)?.value || '').trim();
+      if (val.length < 5) {
+        showToast('Tulis minimal ringkasan singkat latihanmu (jujur itu inti disiplin!).', 'warn');
+        return;
+      }
+      markSkillDone(skillId, { mode: 'external', note: val });
+    }
+
+    /* ---------------- READING BUILDER & LOGIC ---------------- */
+    function buildReadingHTML(data, sRec) {
+      // Highlight kata kosakata interaktif di dalam teks
+      let enrichedText = escapeHTML(data.text);
+      data.vocab.forEach((v, i) => {
+        const regex = new RegExp(`\\b(${v.word})\\b`, 'i');
+        enrichedText = enrichedText.replace(regex, `<span class="vocab-chip font-semibold text-indigo-700 dark:text-indigo-300" onclick="openVocabModal(${i})">$1</span>`);
+      });
+
+      const quizHTML = data.quiz.map((item, qIdx) => {
+        const chosen = sRec.quizAns?.[qIdx];
+        return `
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 space-y-2.5">
+            <div class="text-sm font-semibold text-slate-800 dark:text-slate-100">${qIdx + 1}. ${escapeHTML(item.q)}</div>
+            <div class="space-y-2">
+              ${item.options.map((opt, oIdx) => {
+                let cls = 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-indigo-400';
+                if (chosen === oIdx) {
+                  cls = oIdx === item.ans
+                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200'
+                    : 'border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200';
+                }
+                return `
+                  <button onclick="answerQuiz('reading', ${qIdx}, ${oIdx}, ${item.ans})" class="w-full text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-medium transition-all ${cls}">
+                    ${escapeHTML(opt)} ${chosen === oIdx ? (oIdx === item.ans ? '✓' : '✗') : ''}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-soft p-5 sm:p-7 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">${escapeHTML(data.title)}</h2>
+              <button onclick="speakCurrentReading()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-xs font-semibold hover:opacity-90">
+                🔊 Bacakan Teks
+              </button>
+            </div>
+            <p class="text-[11px] text-slate-400">💡 Klik kata bergaris putus-putus ungu untuk melihat arti & menyimpannya ke Bank Kosakata.</p>
+            <article class="text-base sm:text-[17px] leading-[1.85] text-slate-700 dark:text-slate-200 font-normal">
+              ${enrichedText}
+            </article>
+
+            <div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Kosakata Kunci Hari Ini</div>
+              <div class="flex flex-wrap gap-2">
+                ${data.vocab.map((v, i) => `
+                  <button onclick="openVocabModal(${i})" class="px-3 py-1.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200/60 dark:border-indigo-800/60 text-indigo-700 dark:text-indigo-300 text-xs font-semibold hover:scale-105 transition-transform">
+                    + ${escapeHTML(v.word)}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-soft p-5 space-y-4">
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">Cek Pemahaman</h3>
+            ${quizHTML}
+            <button onclick="completeReading()" class="w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-sm transition-colors">
+              ${sRec.done ? '✓ Reading Sudah Selesai' : '✓ Tandai Reading Selesai'}
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function speakCurrentReading() {
+      const mod = getActiveModule();
+      speakText(mod.reading.text, 0.95);
+    }
+
+    function openVocabModal(index) {
+      const mod = getActiveModule();
+      const v = mod.reading.vocab[index];
+      if (!v) return;
+      activeVocabObj = v;
+      document.getElementById('mv-pos').textContent = v.pos;
+      document.getElementById('mv-word').textContent = v.word;
+      document.getElementById('mv-meaning').textContent = v.meaning;
+      document.getElementById('mv-example').textContent = `"${v.example}"`;
+      document.getElementById('mv-listen-btn').onclick = () => speakText(v.word, 0.9);
+      document.getElementById('mv-save-btn').onclick = () => {
+        saveVocabWord(v);
+        closeModal('modal-vocab');
+      };
+      openModal('modal-vocab');
+    }
+
+    function saveVocabWord(v) {
+      const exists = state.customVocab.some(item => item.word.toLowerCase() === v.word.toLowerCase());
+      if (exists) {
+        showToast(`"${v.word}" sudah ada di Bank Kosakata.`, 'info');
+        return;
+      }
+      state.customVocab.unshift({
+        word: v.word,
+        meaning: v.meaning,
+        example: v.example,
+        date: getLocalDateKey()
+      });
+      saveState();
+      playTone('tick');
+      showToast(`"${v.word}" disimpan ke Bank Kosakata! (+10 XP)`, 'success');
+    }
+
+    function answerQuiz(skillId, qIdx, chosen, correct) {
+      const rec = getTodayRecord();
+      if (!rec[skillId].quizAns) rec[skillId].quizAns = {};
+      rec[skillId].quizAns[qIdx] = chosen;
+      saveState();
+      if (chosen === correct) {
+        playTone('tick');
+        showToast('Jawaban tepat! 🎯', 'success');
+      } else {
+        showToast('Kurang tepat, coba cek lagi teks/audionya ya.', 'warn');
+      }
+      renderSkillWorkspace(skillId);
+    }
+
+    function completeReading() {
+      const rec = getTodayRecord();
+      const mod = getActiveModule();
+      const answeredCount = Object.keys(rec.reading.quizAns || {}).length;
+      if (answeredCount < mod.reading.quiz.length) {
+        showToast('Jawab dulu semua pertanyaan Cek Pemahaman di atas!', 'warn');
+        return;
+      }
+      markSkillDone('reading', { mode: 'app' });
+    }
+
+    /* ---------------- LISTENING BUILDER & LOGIC ---------------- */
+    function buildListeningHTML(data, sRec) {
+      const blanksHTML = data.blanks.map((b, i) => {
+        const val = sRec.blanksAns?.[i] || '';
+        const isCorrect = val.trim().toLowerCase() === b.answer.toLowerCase();
+        return `
+          <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 space-y-2">
+            <div class="text-xs sm:text-sm text-slate-700 dark:text-slate-200">${escapeHTML(b.sentence)}</div>
+            <div class="flex items-center gap-2">
+              <input type="text" value="${escapeHTML(val)}" oninput="saveBlankAns(${i}, this.value)" placeholder="Ketik kata yang kamu dengar..." class="flex-1 px-3 py-2 rounded-xl border text-xs sm:text-sm bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500 ${val ? (isCorrect ? 'border-emerald-500' : 'border-amber-400') : 'border-slate-200 dark:border-slate-700'}" />
+              <span id="blank-status-${i}" class="text-xs font-bold ${isCorrect ? 'text-emerald-600' : 'text-slate-400'}">${val ? (isCorrect ? '✓ Benar' : 'Coba lagi') : ''}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const quizHTML = data.quiz.map((item, qIdx) => {
+        const chosen = sRec.quizAns?.[qIdx];
+        return `
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 space-y-2.5">
+            <div class="text-sm font-semibold text-slate-800 dark:text-slate-100">${qIdx + 1}. ${escapeHTML(item.q)}</div>
+            <div class="space-y-2">
+              ${item.options.map((opt, oIdx) => {
+                let cls = 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-teal-400';
+                if (chosen === oIdx) {
+                  cls = oIdx === item.ans
+                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200'
+                    : 'border-rose-500 bg-rose-50 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200';
+                }
+                return `
+                  <button onclick="answerQuiz('listening', ${qIdx}, ${oIdx}, ${item.ans})" class="w-full text-left px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm font-medium transition-all ${cls}">
+                    ${escapeHTML(opt)} ${chosen === oIdx ? (oIdx === item.ans ? '✓' : '✗') : ''}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-soft p-5 sm:p-7 space-y-5">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-teal-600 dark:text-teal-400">Blind Listening Challenge</span>
+              <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white mt-0.5">${escapeHTML(data.title)}</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Dengarkan tanpa membuka transkrip dulu minimal 2× agar telingamu terlatih menangkap suara natural.</p>
+            </div>
+
+            <!-- Audio Player Control -->
+            <div class="p-5 rounded-3xl bg-gradient-to-br from-teal-500/10 to-cyan-500/10 border border-teal-200/70 dark:border-teal-800/60 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                  <button onclick="playListeningAudio(1.0)" class="px-4 py-2.5 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shadow-sm transition-colors">
+                    ▶ Putar (1.0×)
+                  </button>
+                  <button onclick="playListeningAudio(0.75)" class="px-3.5 py-2.5 rounded-2xl bg-white dark:bg-slate-800 border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 font-semibold text-xs sm:text-sm hover:opacity-90">
+                    🐢 0.75×
+                  </button>
+                  <button onclick="playListeningAudio(1.2)" class="px-3.5 py-2.5 rounded-2xl bg-white dark:bg-slate-800 border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 font-semibold text-xs sm:text-sm hover:opacity-90">
+                    ⚡ 1.2×
+                  </button>
+                  <button onclick="stopListeningAudio()" class="px-3 py-2.5 rounded-2xl bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-semibold text-xs">
+                    ⏹ Stop
+                  </button>
+                </div>
+                <div id="listen-wave" class="hidden items-end gap-1 h-7">
+                  <div class="w-1 bg-teal-500 rounded-full wave-bar"></div>
+                  <div class="w-1 bg-teal-500 rounded-full wave-bar"></div>
+                  <div class="w-1 bg-teal-500 rounded-full wave-bar"></div>
+                  <div class="w-1 bg-teal-500 rounded-full wave-bar"></div>
+                  <div class="w-1 bg-teal-500 rounded-full wave-bar"></div>
+                </div>
+              </div>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">Suara menggunakan Web Speech Synthesis bawaan perangkat (tidak butuh kuota streaming).</p>
+            </div>
+
+            <!-- Fill in the blanks -->
+            <div class="space-y-3">
+              <h3 class="text-sm font-bold text-slate-900 dark:text-white">Dikte Singkat: Lengkapi Kata yang Kamu Dengar</h3>
+              ${blanksHTML}
+            </div>
+
+            <!-- Transcript Toggle -->
+            <div class="pt-2">
+              <button onclick="toggleListeningTranscript()" class="text-xs font-semibold text-teal-700 dark:text-teal-400 hover:underline">
+                ${listeningTranscriptVisible ? '🙈 Sembunyikan Transkrip' : '👁 Buka Transkrip (setelah mencoba mendengar)'}
+              </button>
+              ${listeningTranscriptVisible ? `
+                <div class="mt-3 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-sm sm:text-base leading-relaxed text-slate-700 dark:text-slate-200">
+                  ${escapeHTML(data.script)}
+                </div>
+              ` : ''}
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-soft p-5 space-y-4">
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">Cek Pemahaman Audio</h3>
+            ${quizHTML}
+            <button onclick="completeListening()" class="w-full py-3 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shadow-sm transition-colors">
+              ${sRec.done ? '✓ Listening Sudah Selesai' : '✓ Tandai Listening Selesai'}
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function playListeningAudio(rate) {
+      const mod = getActiveModule();
+      const wave = document.getElementById('listen-wave');
+      if (wave) { wave.classList.remove('hidden'); wave.classList.add('flex'); }
+      speakText(mod.listening.script, rate, () => {
+        const w = document.getElementById('listen-wave');
+        if (w) { w.classList.add('hidden'); w.classList.remove('flex'); }
+      });
+    }
+
+    function stopListeningAudio() {
+      stopSpeech();
+      const wave = document.getElementById('listen-wave');
+      if (wave) { wave.classList.add('hidden'); wave.classList.remove('flex'); }
+    }
+
+    function toggleListeningTranscript() {
+      listeningTranscriptVisible = !listeningTranscriptVisible;
+      renderSkillWorkspace('listening');
+    }
+
+    function saveBlankAns(idx, val) {
+      const rec = getTodayRecord();
+      if (!rec.listening.blanksAns) rec.listening.blanksAns = ['', ''];
+      rec.listening.blanksAns[idx] = val;
+      saveState();
+      const expected = getActiveModule().listening.blanks[idx].answer.toLowerCase();
+      const status = document.getElementById(`blank-status-${idx}`);
+      if (status) {
+        if (!val.trim()) status.textContent = '';
+        else if (val.trim().toLowerCase() === expected) {
+          status.textContent = '✓ Benar';
+          status.className = 'text-xs font-bold text-emerald-600';
+        } else {
+          status.textContent = 'Coba lagi';
+          status.className = 'text-xs font-bold text-amber-500';
+        }
+      }
+    }
+
+    function completeListening() {
+      const rec = getTodayRecord();
+      const mod = getActiveModule();
+      const answeredCount = Object.keys(rec.listening.quizAns || {}).length;
+      if (answeredCount < mod.listening.quiz.length) {
+        showToast('Jawab dulu pertanyaan Cek Pemahaman Audio ya!', 'warn');
+        return;
+      }
+      markSkillDone('listening', { mode: 'app' });
+    }
+
+    /* ---------------- WRITING BUILDER & LOGIC ---------------- */
+    function buildWritingHTML(data, sRec, intensity) {
+      const checklistItems = [
+        { id: 'tense', label: 'Saya sudah memeriksa konsistensi tenses (lampau/sekarang/depan).' },
+        { id: 'connectors', label: 'Saya memakai minimal 2 kata penghubung (connector).' },
+        { id: 'readaloud', label: 'Saya sudah membaca ulang tulisan untuk cek typo/ejaan.' }
+      ];
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-soft p-5 sm:p-7 space-y-4">
+            <div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/70 dark:border-amber-800/60">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300 mb-1">Daily Writing Prompt</div>
+              <p class="text-sm sm:text-base font-semibold text-slate-900 dark:text-white leading-relaxed">${escapeHTML(data.prompt)}</p>
+            </div>
+
+            <!-- Starter Chips -->
+            <div class="space-y-1.5">
+              <div class="text-[11px] font-semibold text-slate-400">Klik kalimat pembuka atau kata penghubung untuk menyisipkan:</div>
+              <div class="flex flex-wrap gap-1.5">
+                ${data.starters.map(st => `
+                  <button onclick="insertWritingSnippet('${st.replace(/'/g, "\\'")} ')" class="px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-amber-100 dark:hover:bg-amber-950/60 text-[11px] font-medium text-slate-700 dark:text-slate-300 transition-colors">
+                    + ${escapeHTML(st)}
+                  </button>
+                `).join('')}
+              </div>
+              <div class="flex flex-wrap gap-1.5 pt-1">
+                ${data.connectors.map(c => `
+                  <button onclick="insertWritingSnippet('${c.replace(/'/g, "\\'")}, ')" class="px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200/70 dark:border-amber-800/60 text-[11px] font-semibold text-amber-800 dark:text-amber-300 hover:opacity-80">
+                    ${escapeHTML(c)}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- Textarea -->
+            <div class="space-y-2">
+              <textarea id="writing-textarea" rows="8" oninput="handleWritingInput(this.value)" placeholder="Mulai menulis dalam bahasa Inggris di sini... Jangan takut salah dulu, tuangkan idemu!" class="w-full p-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-sm sm:text-base leading-relaxed focus:outline-none focus:ring-2 focus:ring-amber-500">${escapeHTML(sRec.text || '')}</textarea>
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-3 tabular-nums">
+                  <span id="writing-wc" class="font-bold text-slate-800 dark:text-slate-100">0 / ${intensity.minWords} kata</span>
+                  <span id="writing-wc-badge" class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500">Sedang menulis</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button onclick="copyTextFallback(document.getElementById('writing-textarea').value)" class="px-3 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium">
+                    Salin Teks
+                  </button>
+                  <button onclick="speakText(document.getElementById('writing-textarea').value, 0.95)" class="px-3 py-1 rounded-lg bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 font-semibold">
+                    🔊 Dengarkan Tulisan
+                  </button>
+                </div>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div id="writing-progress-bar" class="h-full bg-amber-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-soft p-5 space-y-4">
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">Checklist Self-Editing</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Membaca ulang tulisan sendiri adalah cara terbaik memperbaiki akurasi grammar.</p>
+            <div class="space-y-2.5">
+              ${checklistItems.map(item => `
+                <label class="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 cursor-pointer text-xs sm:text-sm">
+                  <input type="checkbox" ${sRec.checks?.[item.id] ? 'checked' : ''} onchange="toggleSkillCheck('writing', '${item.id}', this.checked)" class="mt-0.5 w-4 h-4 rounded accent-amber-600" />
+                  <span class="text-slate-700 dark:text-slate-200">${item.label}</span>
+                </label>
+              `).join('')}
+            </div>
+            <button onclick="completeWriting()" class="w-full py-3 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm shadow-sm transition-colors">
+              ${sRec.done ? '✓ Simpan Perubahan & Selesai' : '✓ Simpan Jurnal & Selesai'}
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function countWords(text) {
+      return (text || '').trim().split(/\s+/).filter(Boolean).length;
+    }
+
+    function handleWritingInput(val) {
+      const rec = getTodayRecord();
+      rec.writing.text = val;
+      rec.writing.wordCount = countWords(val);
+      saveState();
+      updateWritingStats();
+    }
+
+    function insertWritingSnippet(snippet) {
+      const ta = document.getElementById('writing-textarea');
+      if (!ta) return;
+      const start = ta.selectionStart ?? ta.value.length;
+      const end = ta.selectionEnd ?? ta.value.length;
+      const prefix = ta.value && start > 0 && !/\s$/.test(ta.value.slice(0, start)) ? ' ' : '';
+      ta.value = ta.value.slice(0, start) + prefix + snippet + ta.value.slice(end);
+      ta.focus();
+      handleWritingInput(ta.value);
+    }
+
+    function updateWritingStats() {
+      const ta = document.getElementById('writing-textarea');
+      if (!ta) return;
+      const wc = countWords(ta.value);
+      const target = INTENSITY_CONFIG[state.profile.intensity].minWords;
+      const pct = Math.min(100, Math.round((wc / target) * 100));
+
+      const wcEl = document.getElementById('writing-wc');
+      const badgeEl = document.getElementById('writing-wc-badge');
+      const barEl = document.getElementById('writing-progress-bar');
+
+      if (wcEl) wcEl.textContent = `${wc} / ${target} kata`;
+      if (barEl) {
+        barEl.style.width = `${pct}%`;
+        barEl.className = `h-full rounded-full transition-all duration-300 ${wc >= target ? 'bg-emerald-500' : 'bg-amber-500'}`;
+      }
+      if (badgeEl) {
+        if (wc >= target) {
+          badgeEl.textContent = 'Target Tercapai ✓';
+          badgeEl.className = 'px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-semibold';
+        } else {
+          badgeEl.textContent = `Kurang ${target - wc} kata`;
+          badgeEl.className = 'px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500';
+        }
+      }
+    }
+
+    function toggleSkillCheck(skillId, checkId, checked) {
+      const rec = getTodayRecord();
+      if (!rec[skillId].checks) rec[skillId].checks = {};
+      rec[skillId].checks[checkId] = checked;
+      saveState();
+    }
+
+    function completeWriting() {
+      const rec = getTodayRecord();
+      const target = INTENSITY_CONFIG[state.profile.intensity].minWords;
+      const wc = countWords(rec.writing.text);
+      if (wc < Math.min(25, target)) {
+        showToast(`Tulisan masih terlalu singkat (${wc} kata). Coba tambah minimal ${target} kata atau pakai mode Catat Sumber Luar.`, 'warn');
+        return;
+      }
+      markSkillDone('writing', { mode: 'app' });
+    }
+
+    /* ---------------- SPEAKING BUILDER & SPEECH RECOGNITION ---------------- */
+    function hasSpeechRecognition() {
+      return !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+    }
+
+    function buildSpeakingHTML(data, sRec, intensity) {
+      const srSupported = hasSpeechRecognition();
+      const checks = [
+        { id: 'shadow', label: 'Saya sudah menirukan (shadowing) 3 kalimat contoh dengan suara lantang.' },
+        { id: 'monologue', label: `Saya sudah berbicara spontan selama minimal ${intensity.speakSec} detik.` },
+        { id: 'confident', label: 'Saya fokus pada kelancaran ide, bukan takut salah grammar.' }
+      ];
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-soft p-5 sm:p-7 space-y-6">
+            <!-- Bagian 1: Shadowing -->
+            <div class="space-y-3">
+              <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">Langkah 1 • Shadowing</span>
+                <h2 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">Dengarkan & Tirukan Persis Intonasinya</h2>
+              </div>
+              <div class="space-y-2.5">
+                ${data.shadowing.map((sent, i) => `
+                  <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60">
+                    <span class="text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100">${i + 1}. "${escapeHTML(sent)}"</span>
+                    <button onclick="speakText('${sent.replace(/'/g, "\\'")}', 0.9)" class="shrink-0 px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300 text-xs font-bold hover:opacity-80">
+                      🔊 Putar
+                    </button>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- Bagian 2: Free Speaking Prompt -->
+            <div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4">
+              <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">Langkah 2 • Bicara Spontan</span>
+                <h2 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white mt-0.5">${escapeHTML(data.prompt)}</h2>
+                <ul class="mt-2 space-y-1 text-xs sm:text-sm text-slate-600 dark:text-slate-400 list-disc list-inside">
+                  ${data.bullets.map(b => `<li>${escapeHTML(b)}</li>`).join('')}
+                </ul>
+              </div>
+
+              <!-- Mic / Transkripsi Real-time -->
+              <div class="p-5 rounded-3xl bg-rose-50/60 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-900/50 space-y-3">
+                ${srSupported ? `
+                  <div class="flex flex-wrap items-center gap-3">
+                    <button id="btn-mic-toggle" onclick="toggleSpeechRecognition()" class="inline-flex items-center gap-2 px-5 py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-sm transition-all">
+                      🎤 Mulai Rekam Suara ke Teks
+                    </button>
+                    <span id="mic-status-text" class="text-xs font-semibold text-rose-700 dark:text-rose-300">Siap merekam (Bahasa Inggris US)</span>
+                  </div>
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400">Izinkan akses mikrofon saat browser meminta. Bicara santai & jelas.</p>
+                ` : `
+                  <div class="p-3 rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-rose-200/60 dark:border-rose-800 text-xs text-slate-600 dark:text-slate-300">
+                    ℹ️ Browser/perangkat ini tidak mengaktifkan Web Speech Recognition. Gunakan <strong>Timer Fokus</strong> di kanan atas untuk bicara lantang selama <strong>${intensity.speakSec} detik</strong>, lalu catat poin bicaramu di bawah.
+                  </div>
+                `}
+
+                <textarea id="speaking-transcript" rows="4" oninput="saveSpeakingTranscript(this.value)" placeholder="Transkrip ucapanmu atau catatan poin speaking akan muncul di sini..." class="w-full p-3.5 rounded-2xl border border-rose-200/70 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-rose-500">${escapeHTML(sRec.transcript || '')}</textarea>
+                <div class="flex items-center justify-between text-[11px] text-slate-500 tabular-nums">
+                  <span id="speaking-word-count">${countWords(sRec.transcript)} kata tercatat</span>
+                  <button onclick="saveSpeakingTranscript(''); document.getElementById('speaking-transcript').value='';" class="hover:text-rose-600 font-semibold">Bersihkan</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-soft p-5 space-y-4">
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">Self-Assessment Speaking</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Centang latihan yang sudah benar-benar kamu ucapkan dengan suara lantang (bukan dalam hati).</p>
+            <div class="space-y-2.5">
+              ${checks.map(item => `
+                <label class="flex items-start gap-2.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 cursor-pointer text-xs sm:text-sm">
+                  <input type="checkbox" ${sRec.checks?.[item.id] ? 'checked' : ''} onchange="toggleSkillCheck('speaking', '${item.id}', this.checked)" class="mt-0.5 w-4 h-4 rounded accent-rose-600" />
+                  <span class="text-slate-700 dark:text-slate-200">${item.label}</span>
+                </label>
+              `).join('')}
+            </div>
+            <button onclick="completeSpeaking()" class="w-full py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm shadow-sm transition-colors">
+              ${sRec.done ? '✓ Speaking Sudah Selesai' : '✓ Tandai Speaking Selesai'}
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function saveSpeakingTranscript(val) {
+      const rec = getTodayRecord();
+      rec.speaking.transcript = val;
+      saveState();
+      const el = document.getElementById('speaking-word-count');
+      if (el) el.textContent = `${countWords(val)} kata tercatat`;
+    }
+
+    function toggleSpeechRecognition() {
+      if (isRecording) stopSpeechRecognition();
+      else startSpeechRecognition();
+    }
+
+    function startSpeechRecognition() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        showToast('Speech Recognition tidak didukung browser ini.', 'warn');
+        return;
+      }
+      try {
+        speakingRec = new SR();
+        speakingRec.lang = 'en-US';
+        speakingRec.continuous = true;
+        speakingRec.interimResults = true;
+
+        const baseText = getTodayRecord().speaking.transcript || '';
+        let finalSession = '';
+
+        speakingRec.onstart = () => {
+          isRecording = true;
+          const btn = document.getElementById('btn-mic-toggle');
+          const status = document.getElementById('mic-status-text');
+          if (btn) {
+            btn.textContent = '⏹ Stop Rekam';
+            btn.classList.add('mic-active');
+          }
+          if (status) status.textContent = '🔴 Mendengarkan... silakan bicara dalam bahasa Inggris.';
+        };
+
+        speakingRec.onresult = (event) => {
+          let interim = '';
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const transcript = event.results[i][0].transcript;
+            if (event.results[i].isFinal) finalSession += transcript + ' ';
+            else interim += transcript;
+          }
+          const combined = (baseText ? baseText + ' ' : '') + finalSession + interim;
+          const ta = document.getElementById('speaking-transcript');
+          if (ta) ta.value = combined.trim();
+          saveSpeakingTranscript(combined.trim());
+        };
+
+        speakingRec.onerror = (e) => {
+          showToast(`Mikrofon tidak dapat diakses (${e.error}). Kamu tetap bisa latihan dengan Timer!`, 'warn');
+          stopSpeechRecognition();
+        };
+
+        speakingRec.onend = () => {
+          isRecording = false;
+          const btn = document.getElementById('btn-mic-toggle');
+          const status = document.getElementById('mic-status-text');
+          if (btn) {
+            btn.textContent = '🎤 Mulai Rekam Suara ke Teks';
+            btn.classList.remove('mic-active');
+          }
+          if (status) status.textContent = 'Rekaman berhenti. Kamu bisa lanjut atau simpan.';
+        };
+
+        speakingRec.start();
+      } catch (err) {
+        showToast('Gagal mengaktifkan mikrofon di lingkungan ini.', 'warn');
+      }
+    }
+
+    function stopSpeechRecognition() {
+      try { if (speakingRec) speakingRec.stop(); } catch (e) {}
+      isRecording = false;
+    }
+
+    function completeSpeaking() {
+      const rec = getTodayRecord();
+      const checkedCount = Object.values(rec.speaking.checks || {}).filter(Boolean).length;
+      if (checkedCount < 2 && countWords(rec.speaking.transcript) < 10) {
+        showToast('Centang minimal 2 kotak Self-Assessment setelah kamu berlatih bicara.', 'warn');
+        return;
+      }
+      markSkillDone('speaking', { mode: 'app' });
+    }
+
+    /* ============================================================================
+       VIEW: HISTORY, JOURNAL WRITING & BANK KOSAKATA (+ FLASHCARD)
+       ============================================================================ */
+    function setHistorySubTab(tab) {
+      currentHistoryTab = tab;
+      renderHistoryView();
+    }
+
+    function renderHistoryView() {
+      document.getElementById('vocab-count-badge').textContent = state.customVocab.length;
+
+      ['vocab', 'journal', 'log'].forEach(t => {
+        const btn = document.getElementById(`htab-${t}`);
+        if (!btn) return;
+        btn.className = currentHistoryTab === t
+          ? 'htab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-colors bg-slate-900 dark:bg-white text-white dark:text-slate-900'
+          : 'htab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition-colors bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:opacity-80';
+      });
+
+      const container = document.getElementById('history-content');
+      if (currentHistoryTab === 'vocab') renderVocabTab(container);
+      else if (currentHistoryTab === 'journal') renderJournalTab(container);
+      else renderLogTab(container);
+    }
+
+    function renderVocabTab(container) {
+      const addForm = `
+        <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70 mb-5">
+          <div class="text-xs font-bold text-slate-700 dark:text-slate-200 mb-2.5">+ Tambah Kosakata Baru Sendiri</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input id="new-vocab-word" type="text" placeholder="Kata EN (cth: resilient)" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm" />
+            <input id="new-vocab-meaning" type="text" placeholder="Arti ID (cth: tangguh)" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm" />
+            <button onclick="addCustomVocabManual()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs sm:text-sm font-semibold hover:bg-indigo-700">Simpan Kata</button>
+          </div>
+        </div>
+      `;
+
+      if (state.customVocab.length === 0) {
+        container.innerHTML = addForm + `<p class="text-sm text-slate-500 py-8 text-center">Belum ada kosakata tersimpan. Klik kata bergaris ungu di tab Reading atau tambahkan manual di atas!</p>`;
+        return;
+      }
+
+      const listHTML = state.customVocab.map((v, i) => `
+        <div class="p-4 rounded-2xl bg-white dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/70 flex items-start justify-between gap-3">
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-slate-900 dark:text-white text-sm sm:text-base">${escapeHTML(v.word)}</span>
+              <button onclick="speakText('${v.word.replace(/'/g, "\\'")}', 0.9)" class="text-xs px-2 py-0.5 rounded-lg bg-teal-50 dark:bg-teal-950/50 text-teal-600 dark:text-teal-300 font-semibold">🔊</button>
+            </div>
+            <div class="text-xs sm:text-sm text-emerald-700 dark:text-emerald-400 font-medium">${escapeHTML(v.meaning)}</div>
+            ${v.example ? `<div class="text-xs text-slate-500 dark:text-slate-400 italic">"${escapeHTML(v.example)}"</div>` : ''}
+          </div>
+          <button onclick="deleteVocab(${i})" title="Hapus" class="text-slate-400 hover:text-rose-500 p-1">✕</button>
+        </div>
+      `).join('');
+
+      container.innerHTML = addForm + `
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-xs font-semibold text-slate-500">${state.customVocab.length} kosakata tersimpan</span>
+          <button onclick="openFlashcardReview()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-teal-600 text-white text-xs font-bold shadow-sm hover:opacity-90">
+            🗂 Mulai Review Flashcard
+          </button>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">${listHTML}</div>
+      `;
+    }
+
+    function addCustomVocabManual() {
+      const w = (document.getElementById('new-vocab-word')?.value || '').trim();
+      const m = (document.getElementById('new-vocab-meaning')?.value || '').trim();
+      if (!w || !m) {
+        showToast('Isi kata bahasa Inggris dan artinya dulu ya.', 'warn');
+        return;
+      }
+      saveVocabWord({ word: w, meaning: m, example: '' });
+      renderHistoryView();
+    }
+
+    function deleteVocab(idx) {
+      state.customVocab.splice(idx, 1);
+      saveState();
+      renderHistoryView();
+    }
+
+    function openFlashcardReview() {
+      if (!state.customVocab.length) return;
+      activeFlashcardIdx = 0;
+      renderFlashcardContent();
+      openModal('modal-flashcard');
+    }
+
+    function renderFlashcardContent() {
+      const card = state.customVocab[activeFlashcardIdx];
+      document.getElementById('fc-inner').classList.remove('flashcard-flipped');
+      document.getElementById('fc-index').textContent = `(${activeFlashcardIdx + 1}/${state.customVocab.length})`;
+      document.getElementById('fc-front-word').textContent = card.word;
+      document.getElementById('fc-back-meaning').textContent = card.meaning;
+      document.getElementById('fc-back-example').textContent = card.example ? `"${card.example}"` : '';
+    }
+
+    function flipFlashcard() {
+      document.getElementById('fc-inner').classList.toggle('flashcard-flipped');
+    }
+
+    function stepFlashcard(delta) {
+      activeFlashcardIdx = (activeFlashcardIdx + delta + state.customVocab.length) % state.customVocab.length;
+      renderFlashcardContent();
+    }
+
+    function speakCurrentFlashcard() {
+      const card = state.customVocab[activeFlashcardIdx];
+      if (card) speakText(card.word, 0.9);
+    }
+
+    function renderJournalTab(container) {
+      const entries = Object.keys(state.days)
+        .sort((a, b) => b.localeCompare(a))
+        .filter(k => (state.days[k]?.writing?.text || '').trim().length > 0);
+
+      if (!entries.length) {
+        container.innerHTML = `<p class="text-sm text-slate-500 py-8 text-center">Belum ada tulisan jurnal. Selesaikan latihan Writing pertamamu hari ini!</p>`;
+        return;
+      }
+
+      container.innerHTML = `<div class="space-y-4">` + entries.map(k => {
+        const w = state.days[k].writing;
+        return `
+          <div class="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/70 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span class="font-bold text-slate-800 dark:text-slate-100">${formatDisplayDate(k)}</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 font-semibold">${w.wordCount || countWords(w.text)} kata</span>
+            </div>
+            <p class="text-sm text-slate-700 dark:text-slate-200 whitespace-pre-line leading-relaxed">${escapeHTML(w.text)}</p>
+          </div>
+        `;
+      }).join('') + `</div>`;
+    }
+
+    function renderLogTab(container) {
+      const keys = Object.keys(state.days).sort((a, b) => b.localeCompare(a));
+      if (!keys.length) {
+        container.innerHTML = `<p class="text-sm text-slate-500 py-8 text-center">Belum ada log harian.</p>`;
+        return;
+      }
+
+      container.innerHTML = `<div class="space-y-2.5">` + keys.map(k => {
+        const rec = state.days[k];
+        const done = countDoneSkills(rec);
+        const totalMin = Math.floor(SKILL_ORDER.reduce((sum, s) => sum + (rec[s]?.seconds || 0), 0) / 60);
+        return `
+          <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/70 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="text-sm font-bold text-slate-900 dark:text-white">${formatDisplayDate(k)}</div>
+              <div class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">${rec.frozen ? '❄️ Token Freeze dipakai' : `${done}/4 kemampuan selesai • ${totalMin} menit tercatat`}</div>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${SKILL_ORDER.map(s => `<span class="px-2.5 py-1 rounded-lg text-[11px] font-semibold ${rec[s]?.done ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300' : 'bg-slate-200/80 text-slate-500 dark:bg-slate-700 dark:text-slate-400'}">${rec[s]?.done ? '✓' : '·'} ${SKILLS[s].name}</span>`).join('')}
+            </div>
+          </div>
+        `;
+      }).join('') + `</div>`;
+    }
+
+    /* ============================================================================
+       SETTINGS, EXPORT/IMPORT JSON & .ICS CALENDAR REMINDER GENERATOR
+       ============================================================================ */
+    function openSettingsModal() {
+      document.getElementById('set-name').value = state.profile.name || '';
+      document.getElementById('set-level').value = state.profile.level || 'B1';
+      document.getElementById('set-anchor-time').value = state.profile.anchorTime || '07:00';
+      document.getElementById('set-anchor-habit').value = state.profile.anchorHabit || '';
+      const rad = document.querySelector(`input[name="set-intensity"][value="${state.profile.intensity || 'normal'}"]`);
+      if (rad) rad.checked = true;
+      openModal('modal-settings');
+    }
+
+    function saveSettings() {
+      const name = document.getElementById('set-name').value.trim() || 'Learner';
+      const level = document.getElementById('set-level').value;
+      const time = document.getElementById('set-anchor-time').value || '07:00';
+      const habit = document.getElementById('set-anchor-habit').value.trim() || 'Setelah aktivitas pagi';
+      const intensity = document.querySelector('input[name="set-intensity"]:checked')?.value || 'normal';
+
+      state.profile = { ...state.profile, name, level, anchorTime: time, anchorHabit: habit, intensity };
+      saveState();
+      closeModal('modal-settings');
+      showToast('Pengaturan disiplin disimpan!', 'success');
+      if (currentView === 'dashboard') renderDashboard();
+      else if (SKILL_ORDER.includes(currentView)) renderSkillWorkspace(currentView);
+    }
+
+    function openResetConfirmModal() {
+      closeModal('modal-settings');
+      openModal('modal-confirm-reset');
+    }
+
+    function confirmResetAll() {
+      localStorage.removeItem(STORAGE_KEY);
+      state = createDefaultState();
+      saveState();
+      applyTheme();
+      updateSoundIcon();
+      closeModal('modal-confirm-reset');
+      showToast('Semua data telah direset. Semangat memulai lembar baru!', 'info');
+      navigate('dashboard');
+    }
+
+    function exportDataJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `fluenttrack-backup-${getLocalDateKey()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup JSON berhasil diunduh!', 'success');
+    }
+
+    function importDataJSON(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed.days || !parsed.profile) throw new Error('Format tidak valid');
+          state = parsed;
+          saveState();
+          applyTheme();
+          updateSoundIcon();
+          showToast('Data berhasil dipulihkan dari backup!', 'success');
+          navigate('dashboard');
+        } catch (err) {
+          showToast('File backup tidak valid.', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // Generate file .ics recurring harian agar pengguna dapat pengingat asli di HP / Google Calendar / Apple Calendar
+    function downloadICSReminder() {
+      const [hh, mm] = (state.profile.anchorTime || '07:00').split(':').map(n => n.padStart(2, '0'));
+      const todayCompact = getLocalDateKey().replace(/-/g, '');
+      const intensity = INTENSITY_CONFIG[state.profile.intensity] || INTENSITY_CONFIG.normal;
+      const durationMin = intensity.perSkillMin * 4;
+
+      const startDt = `${todayCompact}T${hh}${mm}00`;
+      const endDateObj = new Date();
+      endDateObj.setHours(parseInt(hh, 10), parseInt(mm, 10) + durationMin, 0);
+      const endCompact = `${String(endDateObj.getHours()).padStart(2, '0')}${String(endDateObj.getMinutes()).padStart(2, '0')}00`;
+
+      const ics = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//FluentTrack4x//DailyEnglish//ID',
+        'BEGIN:VEVENT',
+        `UID:fluenttrack-4x-${Date.now()}@local`,
+        `DTSTAMP:${todayCompact}T000000Z`,
+        `DTSTART:${startDt}`,
+        `DTEND:${todayCompact}T${endCompact}`,
+        'RRULE:FREQ=DAILY',
+        'SUMMARY:Belajar Bahasa Inggris 4x (Reading, Listening, Writing, Speaking)',
+        `DESCRIPTION:Trigger: ${state.profile.anchorHabit}. Checklist harian (${intensity.perSkillMin} mnt/skill): 1. Reading, 2. Listening, 3. Writing, 4. Speaking. Jangan sampai putus streak!`,
+        'BEGIN:VALARM',
+        'TRIGGER:-PT5M',
+        'ACTION:DISPLAY',
+        'DESCRIPTION:Waktunya latihan 4 kemampuan bahasa Inggris!',
+        'END:VALARM',
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n');
+
+      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `pengingat-fluenttrack-${hh}${mm}.ics`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('File kalender .ics diunduh! Buka file tersebut untuk menambah alarm harian.', 'success');
+    }
+
+    /* ============================================================================
+       BOOTSTRAP SAAT HALAMAN SELESAI DIMUAT
+       ============================================================================ */
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        ['modal-settings', 'modal-vocab', 'modal-confirm-reset', 'modal-flashcard', 'modal-celebration'].forEach(closeModal);
+      }
+    });
+
+    window.addEventListener('load', () => {
+      state = loadState();
+      applyTheme();
+      updateSoundIcon();
+      // Pastikan daftar suara TTS dimuat oleh browser
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.getVoices();
+      }
+      navigate('dashboard');
+    });
+  </script>
+</body>
+</html>
